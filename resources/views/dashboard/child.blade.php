@@ -1,6 +1,6 @@
 @extends('layouts.app')
-@section('title', 'My Dashboard')
-@section('page-title', 'My Dashboard')
+@section('title', 'Dashboard')
+@section('page-title', 'Dashboard')
 
 @section('content')
 @php

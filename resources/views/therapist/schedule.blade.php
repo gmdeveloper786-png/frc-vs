@@ -1,6 +1,6 @@
 @extends('layouts.app')
-@section('title', 'My Schedule')
-@section('page-title', 'My Schedule')
+@section('title', 'Schedule')
+@section('page-title', 'Schedule')
 
 @section('content')
 <div class="row g-3">

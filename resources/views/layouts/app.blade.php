@@ -179,7 +179,7 @@
                                         : null))));
                 @endphp
                 @if($headerProfileHref)
-                    <a href="{{ $headerProfileHref }}" class="dropdown-item frc-user-dropdown-item"><i class="fa-regular fa-user me-2"></i> My profile</a>
+                    <a href="{{ $headerProfileHref }}" class="dropdown-item frc-user-dropdown-item"><i class="fa-regular fa-user me-2"></i> Profile</a>
                     <div class="dropdown-divider my-0"></div>
                 @endif
                 <form action="{{ route('logout') }}" method="POST" class="m-0">

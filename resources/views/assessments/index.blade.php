@@ -244,11 +244,11 @@
                                     @if(in_array($item->status, ['draft','publish'], true))
                                         <a href="{{ route('assessments.edit', $item) }}" class="btn-outline-teal" style="font-size:12px;padding:4px 10px;"><i class="fa-solid fa-pen"></i></a>
                                     @endif
-                                    @if(auth()->user()->isSuperAdmin() && $item->status === 'publish')
+                                    @can('complete', $item)
                                         <form action="{{ route('assessments.complete', $item) }}" method="POST">@csrf
                                             <button type="submit" style="background:var(--success);color:#fff;border:none;border-radius:var(--radius-btn);padding:4px 10px;cursor:pointer;font-size:12px;" data-confirm="Mark as completed?"><i class="fa-solid fa-check"></i></button>
                                         </form>
-                                    @endif
+                                    @endcan
                                     @if(auth()->user()->isSuperAdmin() && ! in_array($item->status, ['completed','cancelled'], true))
                                         <button type="button" style="background:none;border:1.5px solid var(--danger);color:var(--danger);border-radius:var(--radius-btn);padding:4px 10px;cursor:pointer;font-size:12px;"
                                             data-bs-toggle="modal" data-bs-target="#cancelModal{{ $item->id }}"><i class="fa-solid fa-ban"></i></button>

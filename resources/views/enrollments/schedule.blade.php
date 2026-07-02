@@ -71,11 +71,11 @@
             </a>
         @elseif(auth()->user()->role?->name === 'child')
             <a href="{{ route('child.enrollment') }}" class="btn-outline-teal d-inline-flex align-items-center gap-1" style="font-size:13px;padding:6px 14px;">
-                <i class="fa-solid fa-arrow-left"></i> My enrollment
+                <i class="fa-solid fa-arrow-left"></i> Enrollment
             </a>
         @elseif(auth()->user()->role?->name === 'therapist')
             <a href="{{ route('therapist.sessions.index') }}" class="btn-outline-teal d-inline-flex align-items-center gap-1" style="font-size:13px;padding:6px 14px;">
-                <i class="fa-solid fa-arrow-left"></i> My Session Scheduled
+                <i class="fa-solid fa-arrow-left"></i> Session Scheduled
             </a>
         @endif
         {{-- @elseif(auth()->user()->role?->name === 'finance')

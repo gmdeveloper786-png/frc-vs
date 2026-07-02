@@ -1,6 +1,6 @@
 ﻿@extends('layouts.app')
-@section('title', 'My Schedule')
-@section('page-title', 'My Schedule')
+@section('title', 'Schedule')
+@section('page-title', 'Schedule')
 
 @push('styles')
 <style>
@@ -66,7 +66,7 @@
 
 <div class="card-frc card-frc--list-page mb-4">
     <div class="card-header-frc flex-wrap gap-2">
-        <h6 class="card-title-frc mb-0"><i class="fa-solid fa-calendar-week me-2" style="color:var(--teal);"></i>My Session Schedule</h6>
+        <h6 class="card-title-frc mb-0"><i class="fa-solid fa-calendar-week me-2" style="color:var(--teal);"></i>Session Schedule</h6>
     </div>
     <div>
         <div class="mb-4 p-3" style="background:var(--bg-light);border-radius:12px;border:1px solid var(--border-soft);">

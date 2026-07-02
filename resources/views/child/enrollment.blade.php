@@ -1,6 +1,6 @@
 @extends('layouts.app')
-@section('title', 'My Enrollment')
-@section('page-title', 'My Enrollment')
+@section('title', 'Enrollment')
+@section('page-title', 'Enrollment')
 
 @section('content')
 @if($enrollmentRows->isEmpty())

@@ -1,6 +1,6 @@
 @extends('layouts.app')
-@section('title', 'My Payments')
-@section('page-title', 'My Payment History')
+@section('title', 'Payments')
+@section('page-title', 'Payment History')
 
 @push('styles')
 <style>

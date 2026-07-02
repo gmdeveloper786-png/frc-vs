@@ -6,6 +6,6 @@
     <i class="fa-solid fa-bell"></i><span>Notifications</span>
 </a>
 <a href="{{ route('admin.profile') }}" class="nav-link {{ request()->routeIs('admin.profile') ? 'active' : '' }}">
-    <i class="fa-solid fa-user"></i><span>My profile</span>
+    <i class="fa-solid fa-user"></i><span>Profile</span>
 </a>
 @include('partials.sidebar.staff-modules')

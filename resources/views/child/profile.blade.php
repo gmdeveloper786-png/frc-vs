@@ -1,6 +1,6 @@
 ﻿@extends('layouts.app')
-@section('title', 'My Profile')
-@section('page-title', 'My Profile')
+@section('title', 'Profile')
+@section('page-title', 'Profile')
 
 @section('content')
 <div class="child-profile-page">

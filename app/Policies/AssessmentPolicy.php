@@ -14,7 +14,7 @@ class AssessmentPolicy
 
     public function before(User $user, string $ability): ?bool
     {
-        if ($user->isSuperAdmin()) {
+        if ($ability !== 'complete' && $user->isSuperAdmin()) {
             return true;
         }
 
@@ -50,11 +50,9 @@ class AssessmentPolicy
 
     public function complete(User $user, Assessment $assessment): bool
     {
-        if ($user->hasPermission('manage_assessments')) {
-            return true;
-        }
-
-        return $user->isTherapist() && (int) $assessment->therapist_id === (int) $user->id;
+        return $assessment->status === 'publish'
+            && $user->isTherapist()
+            && (int) $assessment->therapist_id === (int) $user->id;
     }
 
     public function cancel(User $user, Assessment $assessment): bool

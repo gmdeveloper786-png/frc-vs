@@ -5,7 +5,7 @@
 @section('content')
 <div class="child-enrollment-detail-page">
     <a href="{{ route('child.enrollment') }}" class="child-enrollment-detail-page__back">
-        <i class="fa-solid fa-arrow-left-long" aria-hidden="true"></i> Back to My Enrollment
+        <i class="fa-solid fa-arrow-left-long" aria-hidden="true"></i> Back to Enrollment
     </a>
 
     @include('child.partials.enrollment-detail-card', ['row' => $row])

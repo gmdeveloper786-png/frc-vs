@@ -116,12 +116,7 @@ class AssessmentService
     public function complete(Assessment $assessment, User $actor, array $data = []): Assessment
     {
         abort_if(! in_array($assessment->status, ['publish'], true), 403, 'Only scheduled assessments can be completed.');
-
-        if ($actor->isTherapist()) {
-            abort_unless((int) $assessment->therapist_id === (int) $actor->id, 403);
-        } elseif (! $actor->hasPermission('manage_assessments')) {
-            abort(403);
-        }
+        abort_unless($actor->isTherapist() && (int) $assessment->therapist_id === (int) $actor->id, 403);
 
         $notes = $data['assessment_notes'] ?? null;
 

@@ -1,6 +1,6 @@
 @extends('layouts.app')
-@section('title', 'My Assessments')
-@section('page-title', 'My Assessments')
+@section('title', 'Assessments')
+@section('page-title', 'Assessments')
 
 @push('styles')
 <style>
@@ -42,7 +42,7 @@
 
 <div class="card-frc card-frc--list-page mb-4">
     <div class="card-header-frc">
-        <h6 class="card-title-frc mb-0"><i class="fa-solid fa-clipboard-list me-2" style="color:var(--teal);"></i>My Assessments ({{ $assessments->total() }})</h6>
+        <h6 class="card-title-frc mb-0"><i class="fa-solid fa-clipboard-list me-2" style="color:var(--teal);"></i>Assessments ({{ $assessments->total() }})</h6>
     </div>
 
     <div class="p-3 border-bottom list-filters" style="border-color:var(--border-soft)!important;">
