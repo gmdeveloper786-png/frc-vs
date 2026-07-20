@@ -140,8 +140,11 @@ class TherapistPortalService
     public function countCompletedSessionOccurrences(int $therapistId): int
     {
         $fixed = $this->sessionsBaseQuery($therapistId)
-            ->whereNotNull('session_date')
             ->where('status', 'completed')
+            ->where(function ($query): void {
+                $query->whereNotNull('session_date')
+                    ->orWhereHas('enrollment', fn ($enrollmentQuery) => $enrollmentQuery->where('repeat_weekly', false));
+            })
             ->count();
 
         $recurring = EnrollmentScheduleOccurrence::query()
@@ -155,8 +158,11 @@ class TherapistPortalService
     public function countCancelledSessionOccurrences(int $therapistId): int
     {
         $fixed = $this->sessionsBaseQuery($therapistId)
-            ->whereNotNull('session_date')
             ->where('status', 'cancelled')
+            ->where(function ($query): void {
+                $query->whereNotNull('session_date')
+                    ->orWhereHas('enrollment', fn ($enrollmentQuery) => $enrollmentQuery->where('repeat_weekly', false));
+            })
             ->count();
 
         $recurring = EnrollmentScheduleOccurrence::query()
