@@ -11,6 +11,9 @@
 <a href="{{ route('therapist.quarterly-progress-reports.index') }}" class="nav-link {{ request()->routeIs('therapist.quarterly-progress-reports.*') ? 'active' : '' }}">
     <i class="fa-solid fa-file-lines"></i><span>Quarterly Reports</span>
 </a>
+<a href="{{ route('therapist.parent-feedback.index') }}" class="nav-link {{ request()->routeIs('therapist.parent-feedback.*') ? 'active' : '' }}">
+    <i class="fa-solid fa-message"></i><span>Parent Feedback</span>
+</a>
 @if(auth()->user()?->hasPermission('view_assigned_children'))
 <a href="{{ route('therapist.children.index') }}" class="nav-link {{ request()->routeIs('therapist.children.*') ? 'active' : '' }}">
     <i class="fa-solid fa-children"></i><span>Assigned Children</span>

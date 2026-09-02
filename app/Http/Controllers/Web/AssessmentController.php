@@ -14,6 +14,7 @@ use App\Support\StaffBranchScope;
 use App\Services\AssessmentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AssessmentController extends Controller
@@ -50,7 +51,33 @@ class AssessmentController extends Controller
 
     public function store(StoreAssessmentRequest $request): RedirectResponse
     {
-        $this->service->create($request->validated(), $request->user()->id);
+        $validated = $request->validated();
+        $childIds = $validated['child_ids'];
+
+        $created = DB::transaction(function () use ($request, $validated, $childIds): array {
+            $primary = $validated;
+            unset($primary['extra_assessments']);
+
+            $created = [$this->service->create($primary, $request->user()->id)];
+
+            foreach ($validated['extra_assessments'] ?? [] as $extra) {
+                $serviceId = (int) ($extra['service_id'] ?? 0);
+                $created[] = $this->service->create(
+                    array_merge($extra, [
+                        'child_ids' => $childIds,
+                        'service_ids' => $serviceId > 0 ? [$serviceId] : [],
+                    ]),
+                    $request->user()->id,
+                );
+            }
+
+            return $created;
+        });
+
+        if (count($created) > 1) {
+            return redirect()->route('assessments.index')
+                ->with('success', count($created) . ' assessments created successfully.');
+        }
 
         return redirect()->route('assessments.index')->with('success', 'Assessment created successfully.');
     }

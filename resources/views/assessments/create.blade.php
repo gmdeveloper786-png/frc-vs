@@ -2,105 +2,116 @@
 @section('title', 'Schedule Assessment')
 @section('page-title', 'Schedule Assessment')
 
+@push('styles')
+<style>
+.assessment-create-page .assessment-block-extra {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 2px solid var(--border-soft);
+}
+.assessment-create-page .assessment-block-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.assessment-create-page .assessment-shared-children {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    border: 1px solid var(--border-soft);
+    border-radius: 6px;
+    color: var(--text-muted);
+    background: var(--bg-light);
+    font-size: 13px;
+}
+.assessment-create-page .assessment-block-has-error {
+    border-left: 3px solid var(--danger);
+    padding-left: 12px;
+}
+.assessment-create-page .assessment-create-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+@media (max-width: 575.98px) {
+    .assessment-create-page .assessment-create-actions > * {
+        width: 100%;
+        justify-content: center;
+    }
+}
+</style>
+@endpush
+
 @section('content')
-<div class="row justify-content-center">
+<div class="row justify-content-center assessment-create-page">
     <div class="col-12 col-lg-9">
         <form action="{{ route('assessments.store') }}" method="POST" class="form-frc" id="assessmentForm">
-        @csrf
+            @csrf
 
-        <div class="form-section">
-            <div class="form-section-title"><i class="fa-solid fa-children" style="color:var(--teal);"></i> Assign Children
+            <div class="form-section">
+                <div class="form-section-title">
+                    <i class="fa-solid fa-children" style="color:var(--teal);"></i> Assign Children
+                </div>
+                @include('partials.approved-child-checkboxes-field', [
+                    'initialChildren' => $initialChildren,
+                    'selectedIds' => old('child_ids', []),
+                ])
+                <small class="text-muted d-block mt-2">Selected children will be assigned to every assessment added below.</small>
             </div>
-            @include('partials.approved-child-checkboxes-field', [
-            'initialChildren' => $initialChildren,
-            'selectedIds' => old('child_ids', []),
-            ])
-        </div>
 
-        <div class="form-section">
-            <div class="form-section-title"><i class="fa-solid fa-clipboard-list" style="color:var(--teal);"></i> Assessment Details</div>
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label>Date <span style="color:var(--danger)">*</span></label>
-                    <input type="date" name="date" id="assessDate" value="{{ old('date') }}"
-                        min="{{ now()->format('Y-m-d') }}"
-                        class="form-control @error('date') is-invalid @enderror">
-                    @error('date') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                </div>
-                <div class="col-md-4">
-                    <label>Day (auto) <span style="color:var(--danger)">*</span></label>
-                    <input type="text" id="dayDisplay" class="form-control" readonly placeholder="Auto-calculated" style="background:var(--bg-light);">
-                </div>
-                <div class="col-md-4">
-                    <label>Time <span style="color:var(--danger)">*</span></label>
-                    <input type="time" name="time" id="assessTime" value="{{ old('time') }}" class="form-control @error('time') is-invalid @enderror">
-                    @error('time') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                </div>
-                <div class="col-md-4">
-                    <label>Branch <span style="color:var(--danger)">*</span></label>
-                    @if($branches->count() === 1)
-                        @php $onlyBranch = $branches->first(); @endphp
-                        <input type="hidden" name="branch_id" id="assessmentBranchSelect" value="{{ $onlyBranch->id }}">
-                        <input type="text" class="form-control" value="{{ $onlyBranch->displayLabel() }}" readonly>
-                    @else
-                        <select name="branch_id" id="assessmentBranchSelect" class="form-control @error('branch_id') is-invalid @enderror" required>
-                            <option value="">Select Branch</option>
-                            @foreach($branches as $branch)
-                                <option value="{{ $branch->id }}" {{ (string) old('branch_id') === (string) $branch->id ? 'selected' : '' }}>{{ $branch->displayLabel() }}</option>
-                            @endforeach
-                        </select>
-                    @endif
-                    @error('branch_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                </div>
-                <div class="col-md-4">
-                    <label>Service <span style="color:var(--danger)">*</span></label>
-                    <select name="service_id" id="assessmentServiceSelect" class="form-control @error('service_id') is-invalid @enderror">
-                        <option value="">Select Service</option>
-                        @foreach($services as $svc)
-                            <option value="{{ $svc->id }}" {{ (int) old('service_id') === $svc->id ? 'selected' : '' }}>{{ $svc->name }}</option>
-                        @endforeach
-                    </select>
-                    @error('service_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                </div>
-                <div class="col-md-4">
-                    <label>Status <span style="color:var(--danger)">*</span></label>
-                    <select name="status" class="form-control">
-                        <option value="publish" {{ old('status') === 'publish' ? 'selected' : '' }}>Scheduled</option>
-                        <option value="draft" {{ old('status') === 'draft' ? 'selected' : '' }}>Draft</option>
-                    </select>
+            <div id="multiAssessmentBanner" class="alert-frc warning mb-3" style="display:none;">
+                <i class="fa-solid fa-layer-group"></i>
+                <div>
+                    <strong>Creating multiple assessments</strong>
+                    <div class="small mt-1">Complete each assessment block below, then submit once.</div>
                 </div>
             </div>
-        </div>
 
-        <div class="form-section">
-            <div class="form-section-title"><i class="fa-solid fa-user-doctor" style="color:var(--teal);"></i> Therapist </div>
-            @error('therapist_id') <div class="invalid-feedback d-block mb-2">{{ $message }}</div> @enderror
-            <div class="row g-3">
-                <div class="col-12">
-                    <label>Therapist <span style="color:var(--danger)">*</span></label>
-                    <select name="therapist_id" id="assessmentTherapistSelect" class="form-control">
-                        <option value="">Select branch &amp; service first</option>
-                    </select>
-                    <div id="assessmentTherapistHint" style="display:none;margin-top:8px;font-size:13px;color:var(--danger);">
-                    </div>
-                    <small style="color:var(--text-muted);font-size:12px;display:block;margin-top:6px;">Required when status is
-                        Scheduled. Draft assessments may leave therapist unset. Therapists are filtered by branch and service.</small>
-                </div>
+            <div id="assessmentBlocks">
+                @include('assessments.partials.assessment-block', [
+                    'blockIndex' => 0,
+                    'branches' => $branches,
+                    'services' => $services,
+                ])
+
+                @foreach(old('extra_assessments', []) as $extraIndex => $extraAssessment)
+                    @include('assessments.partials.assessment-block', [
+                        'blockIndex' => (int) $extraIndex,
+                        'branches' => $branches,
+                        'services' => $services,
+                    ])
+                @endforeach
             </div>
-        </div>
 
-        <div class="frc-form-actions">
-            <button type="submit" class="btn-teal"><i class="fa-solid fa-check"></i> Create Assessment</button>
-            <a href="{{ route('assessments.index') }}" class="btn-outline-teal">Cancel</a>
-        </div>
+            <div class="assessment-create-actions">
+                <button type="button" class="btn-outline-teal" id="addAnotherAssessmentBtn">
+                    <i class="fa-solid fa-plus"></i> Add Another Assessment
+                </button>
+                <button type="submit" class="btn-teal">
+                    <i class="fa-solid fa-check"></i> <span data-assessment-submit-label>Create Assessment</span>
+                </button>
+                <a href="{{ route('assessments.index') }}" class="btn-outline-teal">Cancel</a>
+            </div>
+
+            <template id="extraAssessmentBlockTemplate">
+                @include('assessments.partials.assessment-block', [
+                    'blockIndex' => '__INDEX__',
+                    'branches' => $branches,
+                    'services' => $services,
+                ])
+            </template>
         </form>
     </div>
 </div>
 @endsection
 
 @push('scripts')
-@include('assessments.partials.therapist-select-scripts')
-@include('assessments.partials.assessment-datetime-scripts')
+@include('assessments.partials.assessment-multi-block-scripts')
 @include('partials.approved-child-picker-scripts', [
     'pickerMode' => 'checkboxes',
     'initialChildren' => $initialChildren,

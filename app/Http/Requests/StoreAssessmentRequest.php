@@ -41,6 +41,16 @@ class StoreAssessmentRequest extends FormRequest
         $user = $this->user();
         if ($user && ($locked = StaffBranchScope::lockedBranchId($user))) {
             $this->merge(['branch_id' => $locked]);
+
+            $extraAssessments = $this->input('extra_assessments', []);
+            if (is_array($extraAssessments)) {
+                foreach ($extraAssessments as $index => $assessment) {
+                    if (is_array($assessment)) {
+                        $extraAssessments[$index]['branch_id'] = $locked;
+                    }
+                }
+                $this->merge(['extra_assessments' => $extraAssessments]);
+            }
         }
     }
 
@@ -80,6 +90,21 @@ class StoreAssessmentRequest extends FormRequest
                 }),
             ],
             'status'        => ['required', Rule::in(['draft', 'publish'])],
+            'extra_assessments' => ['sometimes', 'array'],
+            'extra_assessments.*.date' => ['required', 'date', $this->notPastAssessmentDateRule()],
+            'extra_assessments.*.time' => ['required', 'date_format:H:i,H:i:s,h:i A,g:i A'],
+            'extra_assessments.*.branch_id' => [
+                'required',
+                'integer',
+                Rule::exists('branches', 'id')->where(fn ($q) => $q->where('status', 'publish')),
+            ],
+            'extra_assessments.*.therapist_id' => ['nullable', 'integer', 'exists:users,id'],
+            'extra_assessments.*.service_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('services', 'id')->where(fn ($q) => $q->where('status', 'publish')),
+            ],
+            'extra_assessments.*.status' => ['required', Rule::in(['draft', 'publish'])],
         ];
     }
 
@@ -186,6 +211,8 @@ class StoreAssessmentRequest extends FormRequest
             $serviceIds  = array_values(array_unique(array_filter(array_map('intval', (array) $this->input('service_ids', [])))));
 
             if ($status !== 'publish' || $therapistId < 1) {
+                $this->validateExtraAssessments($validator, $childIds);
+
                 return;
             }
 
@@ -193,12 +220,92 @@ class StoreAssessmentRequest extends FormRequest
             if (! $therapist || ! $therapist->isTherapist()) {
                 $validator->errors()->add('therapist_id', 'Invalid therapist selected.');
 
+                $this->validateExtraAssessments($validator, $childIds);
+
                 return;
             }
 
             if ($branchId > 0 && ! app(TherapistService::class)->therapistQualifiesForFilters($therapist, $branchId, $serviceIds, 'any')) {
                 $validator->errors()->add('therapist_id', 'Selected therapist does not belong to the selected branch.');
             }
+
+            $this->validateExtraAssessments($validator, $childIds);
         });
+    }
+
+    /** @param array<int, int> $childIds */
+    private function validateExtraAssessments(Validator $validator, array $childIds): void
+    {
+        $extraAssessments = $this->input('extra_assessments', []);
+        if (! is_array($extraAssessments)) {
+            return;
+        }
+
+        foreach ($extraAssessments as $index => $assessment) {
+            if (! is_array($assessment)) {
+                continue;
+            }
+
+            $prefix = "extra_assessments.{$index}.";
+            $status = $assessment['status'] ?? null;
+            $branchId = (int) ($assessment['branch_id'] ?? 0);
+            $serviceId = (int) ($assessment['service_id'] ?? 0);
+            $therapistId = (int) ($assessment['therapist_id'] ?? 0);
+
+            if ($status === 'publish') {
+                if ($childIds === []) {
+                    $validator->errors()->add('child_ids', 'At least one approved child is required when publishing.');
+                }
+                if ($serviceId < 1) {
+                    $validator->errors()->add($prefix . 'service_id', 'Service is required when scheduling an assessment.');
+                }
+                if ($therapistId < 1) {
+                    $validator->errors()->add($prefix . 'therapist_id', 'Therapist is required when scheduling an assessment.');
+                }
+            }
+
+            $user = $this->user();
+            if ($user && $branchId > 0) {
+                StaffBranchScope::assertBranchAssignable($user, $branchId);
+            }
+
+            if ($childIds !== [] && $branchId > 0) {
+                $allowedCount = User::children()
+                    ->approved()
+                    ->whereIn('id', $childIds)
+                    ->where('branch_id', $branchId)
+                    ->count();
+                if ($allowedCount !== count($childIds)) {
+                    $validator->errors()->add($prefix . 'branch_id', 'One or more selected children do not belong to this branch.');
+                }
+            }
+
+            $date = $assessment['date'] ?? null;
+            $time = $assessment['time'] ?? null;
+            if (is_string($date) && $date !== '' && is_string($time) && trim($time) !== '') {
+                $selectedDay = Carbon::parse($date)->startOfDay();
+                if ($selectedDay->equalTo(now()->startOfDay())) {
+                    $scheduled = $this->parseAssessmentDateTime($date, trim($time));
+                    if ($scheduled !== null && $scheduled->lt(now())) {
+                        $validator->errors()->add($prefix . 'time', 'For today\'s date, assessment time cannot be in the past.');
+                    }
+                }
+            }
+
+            if ($status !== 'publish' || $therapistId < 1) {
+                continue;
+            }
+
+            $therapist = User::with(['therapistProfile', 'therapistServices'])->find($therapistId);
+            if (! $therapist || ! $therapist->isTherapist()) {
+                $validator->errors()->add($prefix . 'therapist_id', 'Invalid therapist selected.');
+                continue;
+            }
+
+            $serviceIds = $serviceId > 0 ? [$serviceId] : [];
+            if ($branchId > 0 && ! app(TherapistService::class)->therapistQualifiesForFilters($therapist, $branchId, $serviceIds, 'any')) {
+                $validator->errors()->add($prefix . 'therapist_id', 'Selected therapist does not belong to the selected branch or offer this service.');
+            }
+        }
     }
 }

@@ -6,6 +6,8 @@
     use App\Models\ParentFeedbackForm;
 
     $progress = (array) ($feedback->progress_evaluation ?? []);
+    $readOnly = $readOnly ?? false;
+    $indexRoute = $indexRoute ?? route('child.parent-feedback.index');
 @endphp
 
 @push('styles')
@@ -89,7 +91,7 @@
 
 @section('content')
 <div class="mt-3 mb-3">
-    <a href="{{ route('child.parent-feedback.index') }}" class="btn-outline-teal">
+    <a href="{{ $indexRoute }}" class="btn-outline-teal">
         <i class="fa-solid fa-arrow-left"></i> Back
     </a>
 </div>
@@ -100,6 +102,7 @@
             <i class="fa-solid fa-message me-2" style="color:var(--teal);"></i>
             Parent Feedback Form
         </h6>
+        @unless($readOnly)
         <div class="parent-feedback-show-actions">
             <a href="{{ route('child.parent-feedback.edit', $feedback) }}" class="btn-outline-teal">
                 <i class="fa-solid fa-pen"></i> Edit
@@ -112,6 +115,7 @@
                 </button>
             </form>
         </div>
+        @endunless
     </div>
 
     <div class="parent-feedback-meta-grid">

@@ -30,6 +30,7 @@ use App\Http\Controllers\Web\TherapistChildController;
 use App\Http\Controllers\Web\TherapistController;
 use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\TherapistProfileWebController;
+use App\Http\Controllers\Web\TherapistParentFeedbackController;
 use App\Http\Controllers\Web\PublicStorageController;
 use App\Http\Controllers\Web\TherapistQuarterlyProgressReportController;
 use App\Http\Controllers\Web\TherapistSessionController;
@@ -273,6 +274,9 @@ Route::middleware(['auth', 'active_user'])->group(function () {
 
         Route::get('/children', [TherapistChildController::class, 'index'])->name('children.index');
         Route::get('/children/{child}', [TherapistChildController::class, 'show'])->name('children.show')->whereNumber('child');
+
+        Route::get('/parent-feedback', [TherapistParentFeedbackController::class, 'index'])->name('parent-feedback.index');
+        Route::get('/parent-feedback/{feedback}', [TherapistParentFeedbackController::class, 'show'])->name('parent-feedback.show')->whereNumber('feedback');
 
         Route::resource('quarterly-progress-reports', TherapistQuarterlyProgressReportController::class)
             ->parameters(['quarterly-progress-reports' => 'report']);
