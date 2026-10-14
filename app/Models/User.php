@@ -48,11 +48,11 @@ class User extends Authenticatable
 
     protected $casts = [
         'email_verified_at' => 'datetime',
-        'approved_at'       => 'datetime',
-        'rejected_at'       => 'datetime',
-        'date_of_birth'     => 'date',
-        'documents'         => 'array',
-        'password'          => 'hashed',
+        'approved_at' => 'datetime',
+        'rejected_at' => 'datetime',
+        'date_of_birth' => 'date',
+        'documents' => 'array',
+        'password' => 'hashed',
     ];
 
     protected static function booted(): void
@@ -124,11 +124,11 @@ class User extends Authenticatable
         $this->loadMissing('disabilities');
 
         return [
-            'id'                 => (int) $this->id,
-            'full_name'          => (string) $this->full_name,
-            'gr_number'          => $this->gr_number,
-            'age'                => $this->age,
-            'phone_number'       => $this->phone_number,
+            'id' => (int) $this->id,
+            'full_name' => (string) $this->full_name,
+            'gr_number' => $this->gr_number,
+            'age' => $this->age,
+            'phone_number' => $this->phone_number,
             'present_complaints' => $this->disabilities
                 ->map(fn (Disability $disability): string => $this->disabilityLabel($disability))
                 ->values()
@@ -264,17 +264,22 @@ class User extends Authenticatable
         return $this->hasRole(Role::CHILD);
     }
 
+    public function isAccountingIntegration(): bool
+    {
+        return $this->hasRole(Role::ACCOUNTING_INTEGRATION);
+    }
+
     /** Route name for this user's main dashboard (after login / safe redirects). */
     public function dashboardRouteName(): ?string
     {
         return match ($this->role?->name) {
             Role::SUPER_ADMIN => 'dashboard.super-admin',
-            Role::ADMIN        => 'dashboard.admin',
-            Role::THERAPIST   => 'dashboard.therapist',
-            Role::FINANCE           => 'dashboard.finance',
+            Role::ADMIN => 'dashboard.admin',
+            Role::THERAPIST => 'dashboard.therapist',
+            Role::FINANCE => 'dashboard.finance',
             Role::APPROVAL_DISCOUNT => 'enrollments.high-discount',
-            Role::CHILD             => 'dashboard.child',
-            default           => null,
+            Role::CHILD => 'dashboard.child',
+            default => null,
         };
     }
 
@@ -282,9 +287,9 @@ class User extends Authenticatable
     public function staffProfileRouteName(): ?string
     {
         return match ($this->role?->name) {
-            Role::ADMIN   => 'admin.profile',
+            Role::ADMIN => 'admin.profile',
             Role::FINANCE => 'finance.profile',
-            default       => null,
+            default => null,
         };
     }
 

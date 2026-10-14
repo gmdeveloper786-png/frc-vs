@@ -25,10 +25,19 @@ class LoginController extends Controller
 
         $user = Auth::user();
 
+        if ($user->isAccountingIntegration()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()->withErrors(['email' => 'This service identity cannot use normal application login.']);
+        }
+
         if ($user->isChild() && $user->isPending()) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
             return back()->withErrors(['email' => 'Your account is pending admin approval.'])->withInput();
         }
 
@@ -36,6 +45,7 @@ class LoginController extends Controller
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
             return back()->withErrors(['email' => 'Your account registration has been rejected.'])->withInput();
         }
 
@@ -43,6 +53,7 @@ class LoginController extends Controller
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
             return back()->withErrors(['email' => 'Your account has been deactivated. Please contact admin.'])->withInput();
         }
 

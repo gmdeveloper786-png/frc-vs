@@ -16,6 +16,7 @@ class RoleSeeder extends Seeder
             ['name' => 'finance',           'display_name' => 'Finance'],
             ['name' => 'approval_discount', 'display_name' => 'Approval Discount'],
             ['name' => 'child',             'display_name' => 'Child'],
+            ['name' => 'accounting_integration', 'display_name' => 'Accounting Integration'],
         ];
 
         foreach ($roles as $role) {

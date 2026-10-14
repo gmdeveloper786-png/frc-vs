@@ -17,11 +17,12 @@ class RolePermissionSeeder extends Seeder
         $allPermissions = Permission::pluck('id')->toArray();
 
         $superAdmin = Role::where('name', 'super_admin')->first();
-        $admin      = Role::where('name', 'admin')->first();
-        $therapist  = Role::where('name', 'therapist')->first();
-        $finance           = Role::where('name', 'finance')->first();
-        $approvalDiscount  = Role::where('name', 'approval_discount')->first();
-        $child             = Role::where('name', 'child')->first();
+        $admin = Role::where('name', 'admin')->first();
+        $therapist = Role::where('name', 'therapist')->first();
+        $finance = Role::where('name', 'finance')->first();
+        $approvalDiscount = Role::where('name', 'approval_discount')->first();
+        $child = Role::where('name', 'child')->first();
+        $accountingIntegration = Role::where('name', 'accounting_integration')->first();
 
         // Super Admin gets all permissions (includes manage_settings)
         $superAdmin->permissions()->sync($allPermissions);
@@ -68,5 +69,13 @@ class RolePermissionSeeder extends Seeder
             'view_child_dashboard',
         ])->pluck('id')->toArray();
         $child->permissions()->sync($childPermissions);
+
+        $accountingIntegrationPermissions = Permission::whereIn('name', [
+            Permission::READ_ACCOUNTING_BRANCHES,
+            Permission::READ_ACCOUNTING_SERVICES,
+            Permission::READ_ACCOUNTING_ENROLLMENTS,
+            Permission::READ_ACCOUNTING_PAYMENTS,
+        ])->pluck('id')->toArray();
+        $accountingIntegration?->permissions()->sync($accountingIntegrationPermissions);
     }
 }

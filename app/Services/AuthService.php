@@ -23,23 +23,23 @@ class AuthService
         $disabilityIds = array_map('intval', $data['disability_ids'] ?? []);
 
         $user = $this->userRepository->create([
-            'full_name'      => $data['full_name'],
-            'father_name'    => $data['father_name'] ?? null,
-            'email'          => $data['email'],
-            'password'       => Hash::make($data['password']),
-            'role_id'        => $childRole->id,
-            'age'            => $data['age'] ?? null,
-            'gender'         => $data['gender'] ?? null,
-            'date_of_birth'  => $data['date_of_birth'] ?? null,
-            'address'        => $data['address'] ?? null,
-            'phone_number'   => $data['phone_number'] ?? null,
+            'full_name' => $data['full_name'],
+            'father_name' => $data['father_name'] ?? null,
+            'email' => $data['email'],
+            'password' => Hash::make($data['password']),
+            'role_id' => $childRole->id,
+            'age' => $data['age'] ?? null,
+            'gender' => $data['gender'] ?? null,
+            'date_of_birth' => $data['date_of_birth'] ?? null,
+            'address' => $data['address'] ?? null,
+            'phone_number' => $data['phone_number'] ?? null,
             'whatsapp_number' => $data['whatsapp_number'] ?? null,
-            'parent_notes'   => $data['parent_notes'] ?? null,
+            'parent_notes' => $data['parent_notes'] ?? null,
             'other_disability' => $this->includesOtherDisability($disabilityIds) && filled($data['other_disability'] ?? null)
                 ? trim((string) $data['other_disability'])
                 : null,
-            'branch_id'      => $data['branch_id'],
-            'status'         => 'pending',
+            'branch_id' => $data['branch_id'],
+            'status' => 'pending',
         ]);
 
         $user->load('branch');
@@ -60,6 +60,12 @@ class AuthService
         if (! $user || ! Hash::check($password, $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials are incorrect.'],
+            ]);
+        }
+
+        if ($user->isAccountingIntegration()) {
+            throw ValidationException::withMessages([
+                'email' => ['This service identity cannot use normal application login.'],
             ]);
         }
 
@@ -84,7 +90,7 @@ class AuthService
         $token = $user->createToken('api-token')->plainTextToken;
 
         return [
-            'user'  => $user->load('role'),
+            'user' => $user->load('role'),
             'token' => $token,
         ];
     }

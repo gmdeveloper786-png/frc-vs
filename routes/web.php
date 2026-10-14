@@ -18,35 +18,35 @@ use App\Http\Controllers\Web\ChildScheduleController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DisabilityController;
 use App\Http\Controllers\Web\EnrollmentController;
+use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\PaymentController;
+use App\Http\Controllers\Web\PublicStorageController;
 use App\Http\Controllers\Web\ReportController;
-use App\Http\Controllers\Web\SettingController;
-use App\Http\Controllers\Web\ServiceController;
-use App\Http\Controllers\Web\StaffProfileWebController;
 use App\Http\Controllers\Web\RolePermissionController;
+use App\Http\Controllers\Web\ServiceController;
+use App\Http\Controllers\Web\SettingController;
+use App\Http\Controllers\Web\StaffProfileWebController;
 use App\Http\Controllers\Web\StaffUserController;
 use App\Http\Controllers\Web\TherapistAssessmentController;
 use App\Http\Controllers\Web\TherapistChildController;
 use App\Http\Controllers\Web\TherapistController;
-use App\Http\Controllers\Web\NotificationController;
-use App\Http\Controllers\Web\TherapistProfileWebController;
 use App\Http\Controllers\Web\TherapistParentFeedbackController;
-use App\Http\Controllers\Web\PublicStorageController;
+use App\Http\Controllers\Web\TherapistProfileWebController;
 use App\Http\Controllers\Web\TherapistQuarterlyProgressReportController;
 use App\Http\Controllers\Web\TherapistSessionController;
 use Illuminate\Support\Facades\Route;
 
 // Uploads served only to authenticated, authorized users (no public directory listing).
-Route::middleware(['auth:sanctum,web', 'active_user'])->get('/storage/{path}', [PublicStorageController::class, 'show'])
+Route::middleware(['auth:sanctum,web', 'active_user', 'reject_accounting_integration'])->get('/storage/{path}', [PublicStorageController::class, 'show'])
     ->where('path', '.+')
     ->name('storage.public');
 
 // ── Guest routes ──────────────────────────────────────────────────────────────
 Route::middleware('guest')->group(function () {
-    Route::get('login',           [LoginController::class, 'showLoginForm'])->name('login');
-    Route::post('login',          [LoginController::class, 'login'])->middleware('throttle:auth')->name('login.post');
-    Route::get('register',        [RegisterController::class, 'showRegistrationForm'])->name('register');
-    Route::post('register',       [RegisterController::class, 'register'])->middleware('throttle:auth')->name('register.post');
+    Route::get('login', [LoginController::class, 'showLoginForm'])->name('login');
+    Route::post('login', [LoginController::class, 'login'])->middleware('throttle:auth')->name('login.post');
+    Route::get('register', [RegisterController::class, 'showRegistrationForm'])->name('register');
+    Route::post('register', [RegisterController::class, 'register'])->middleware('throttle:auth')->name('register.post');
     Route::get('forgot-password', [PasswordController::class, 'showForgotForm'])->name('password.request');
     Route::post('forgot-password', [PasswordController::class, 'sendResetLink'])->middleware('throttle:auth')->name('password.email');
     Route::get('reset-password/{token}', [PasswordController::class, 'showResetForm'])->name('password.reset');
@@ -59,7 +59,7 @@ Route::post('logout', [LoginController::class, 'logout'])
     ->name('logout');
 
 // ── Authenticated routes ──────────────────────────────────────────────────────
-Route::middleware(['auth', 'active_user'])->group(function () {
+Route::middleware(['auth', 'active_user', 'reject_accounting_integration'])->group(function () {
 
     // Dashboards
     Route::middleware('role:super_admin')->get('/super-admin/dashboard', [DashboardController::class, 'superAdmin'])->name('dashboard.super-admin');
@@ -242,17 +242,17 @@ Route::middleware(['auth', 'active_user'])->group(function () {
     Route::middleware('role:finance')->group(function () {
         Route::get('/finance/profile', [StaffProfileWebController::class, 'show'])->name('finance.profile');
         Route::put('/finance/profile/password', [StaffProfileWebController::class, 'updatePassword'])->name('finance.profile.password');
-        Route::get('/finance/payments',          [PaymentController::class, 'index'])->name('finance.payments');
-        Route::get('/finance/payments/pending',  [PaymentController::class, 'pendingVerification'])->name('finance.payments.pending');
+        Route::get('/finance/payments', [PaymentController::class, 'index'])->name('finance.payments');
+        Route::get('/finance/payments/pending', [PaymentController::class, 'pendingVerification'])->name('finance.payments.pending');
         Route::get('/finance/payments/{id}', [PaymentController::class, 'show'])->name('finance.payments.show')->where('id', '[0-9]+');
         Route::post('/finance/payments/{id}/verify', [PaymentController::class, 'verify'])->name('finance.payments.verify');
         Route::post('/finance/payments/{id}/reject', [PaymentController::class, 'reject'])->name('finance.payments.reject');
         Route::get('/finance/payments/{id}/receipt', [PaymentController::class, 'receipt'])->name('finance.payments.receipt');
         Route::get('/finance/manual-payment/create', [PaymentController::class, 'createManual'])->name('finance.payments.manual.create');
-        Route::post('/finance/manual-payment',       [PaymentController::class, 'storeManual'])->name('finance.payments.manual.store');
-        Route::get('/finance/reports',               [ReportController::class, 'finance'])->name('finance.reports');
+        Route::post('/finance/manual-payment', [PaymentController::class, 'storeManual'])->name('finance.payments.manual.store');
+        Route::get('/finance/reports', [ReportController::class, 'finance'])->name('finance.reports');
         Route::get('/finance/reports/export/{format}', [ReportController::class, 'financeExport'])->name('finance.reports.export')->where('format', 'csv|pdf');
-        Route::get('/finance/reports/print',         [ReportController::class, 'financePrint'])->name('finance.reports.print');
+        Route::get('/finance/reports/print', [ReportController::class, 'financePrint'])->name('finance.reports.print');
     });
 
     // ── Therapist routes ──────────────────────────────────────────────────────
@@ -281,7 +281,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
         Route::resource('quarterly-progress-reports', TherapistQuarterlyProgressReportController::class)
             ->parameters(['quarterly-progress-reports' => 'report']);
 
-        Route::get('/notifications', fn() => redirect()->route('notifications.index'))->name('notifications.index');
+        Route::get('/notifications', fn () => redirect()->route('notifications.index'))->name('notifications.index');
 
         Route::get('/profile', [TherapistProfileWebController::class, 'show'])->name('profile');
         Route::put('/profile/password', [TherapistProfileWebController::class, 'updatePassword'])->name('profile.password');
@@ -299,7 +299,7 @@ Route::middleware(['auth', 'active_user'])->group(function () {
     // ── Authenticated child portal (`/my-*`, role child + approved_child) ───────
     // Keep separate from admin `ChildController` under `/children/*` — see controller docblocks.
     Route::middleware(['role:child', 'approved_child'])->group(function () {
-        Route::get('/my-assessments',      fn() => view('child.assessments', [
+        Route::get('/my-assessments', fn () => view('child.assessments', [
             'assessments' => app(\App\Services\AssessmentService::class)->getForChild(auth()->id()),
         ]))->name('child.assessments');
 
@@ -312,8 +312,8 @@ Route::middleware(['auth', 'active_user'])->group(function () {
             ->names('child.parent-feedback')
             ->parameters(['my-parent-feedback' => 'feedback']);
 
-        Route::get('/upload-slip',   [PaymentController::class, 'childSlipCreate'])->name('child.upload-slip');
-        Route::post('/upload-slip',  [PaymentController::class, 'childSlipStore'])->name('child.upload-slip.store');
+        Route::get('/upload-slip', [PaymentController::class, 'childSlipCreate'])->name('child.upload-slip');
+        Route::post('/upload-slip', [PaymentController::class, 'childSlipStore'])->name('child.upload-slip.store');
 
         Route::get('/my-payments', [ChildPaymentController::class, 'index'])->name('child.payments');
 
@@ -330,14 +330,16 @@ Route::middleware(['auth', 'active_user'])->group(function () {
 Route::get('/', function () {
     if (auth()->check()) {
         $role = auth()->user()->role?->name;
+
         return match ($role) {
             'super_admin' => redirect()->route('dashboard.super-admin'),
-            'admin'       => redirect()->route('dashboard.admin'),
-            'therapist'   => redirect()->route('dashboard.therapist'),
-            'finance'     => redirect()->route('dashboard.finance'),
-            'child'       => redirect()->route('dashboard.child'),
-            default       => redirect()->route('login'),
+            'admin' => redirect()->route('dashboard.admin'),
+            'therapist' => redirect()->route('dashboard.therapist'),
+            'finance' => redirect()->route('dashboard.finance'),
+            'child' => redirect()->route('dashboard.child'),
+            default => redirect()->route('login'),
         };
     }
+
     return redirect()->route('login');
 });

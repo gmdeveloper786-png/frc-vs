@@ -31,6 +31,10 @@ class PermissionSeeder extends Seeder
             ['name' => 'view_assigned_children',  'display_name' => 'View Assigned Children', 'module' => 'therapists'],
             ['name' => 'view_child_dashboard',    'display_name' => 'View Child Dashboard',   'module' => 'children'],
             ['name' => 'manage_settings',         'display_name' => 'Manage Settings',        'module' => 'system'],
+            ['name' => 'read_accounting_branches', 'display_name' => 'Read Accounting Branch Master', 'module' => 'integrations'],
+            ['name' => 'read_accounting_services', 'display_name' => 'Read Accounting Service Master', 'module' => 'integrations'],
+            ['name' => 'read_accounting_enrollments', 'display_name' => 'Read Accounting Enrollment Fees', 'module' => 'integrations'],
+            ['name' => 'read_accounting_payments', 'display_name' => 'Read Accounting Fee Payments', 'module' => 'integrations'],
         ];
 
         foreach ($permissions as $permission) {

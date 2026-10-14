@@ -3,17 +3,24 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Role extends Model
 {
-    public const SUPER_ADMIN       = 'super_admin';
-    public const ADMIN             = 'admin';
-    public const THERAPIST         = 'therapist';
-    public const FINANCE           = 'finance';
+    public const SUPER_ADMIN = 'super_admin';
+
+    public const ADMIN = 'admin';
+
+    public const THERAPIST = 'therapist';
+
+    public const FINANCE = 'finance';
+
     public const APPROVAL_DISCOUNT = 'approval_discount';
-    public const CHILD             = 'child';
+
+    public const CHILD = 'child';
+
+    public const ACCOUNTING_INTEGRATION = 'accounting_integration';
 
     protected $fillable = ['name', 'display_name'];
 

@@ -6,27 +6,39 @@ use App\Http\Controllers\Api\BranchController;
 use App\Http\Controllers\Api\ChildController;
 use App\Http\Controllers\Api\DisabilityController;
 use App\Http\Controllers\Api\EnrollmentController;
+use App\Http\Controllers\Api\Integration\AccountingFinanceController;
+use App\Http\Controllers\Api\Integration\AccountingMasterDataController;
+use App\Http\Controllers\Api\NotificationController as ApiNotificationController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\StaffUserController as ApiStaffUserController;
 use App\Http\Controllers\Api\TherapistController;
 use App\Http\Controllers\Api\TherapistPortalApiController;
-use App\Http\Controllers\Api\NotificationController as ApiNotificationController;
 use Illuminate\Support\Facades\Route;
 
 // ── Auth (public) ─────────────────────────────────────────────────────────────
 Route::prefix('auth')->middleware('throttle:10,1')->group(function () {
     Route::post('register', [AuthController::class, 'register']);
-    Route::post('login',    [AuthController::class, 'login']);
+    Route::post('login', [AuthController::class, 'login']);
 });
+
+Route::prefix('integrations/accounting/v1')
+    ->middleware(['auth:sanctum', 'active_user', 'accounting_integration', 'throttle:60,1'])
+    ->name('api.integrations.accounting.v1.')
+    ->group(function (): void {
+        Route::get('branches', [AccountingMasterDataController::class, 'branches'])->name('branches.index');
+        Route::get('services', [AccountingMasterDataController::class, 'services'])->name('services.index');
+        Route::get('enrollments', [AccountingFinanceController::class, 'enrollments'])->name('enrollments.index');
+        Route::get('payments', [AccountingFinanceController::class, 'payments'])->name('payments.index');
+    });
 
 // ── Authenticated API routes ──────────────────────────────────────────────────
 // Name prefix avoids clashes with web Route::resource names during route caching (`php artisan optimize`).
-Route::middleware(['auth:sanctum', 'active_user', 'approved_child', 'throttle:60,1'])->name('api.')->group(function () {
+Route::middleware(['auth:sanctum', 'active_user', 'approved_child', 'reject_accounting_integration', 'throttle:60,1'])->name('api.')->group(function () {
 
     Route::post('auth/logout', [AuthController::class, 'logout']);
-    Route::get('me',           [AuthController::class, 'me']);
+    Route::get('me', [AuthController::class, 'me']);
 
     Route::prefix('notifications')->name('notifications.')->group(function () {
         Route::get('/', [ApiNotificationController::class, 'index'])->name('index');
@@ -45,13 +57,13 @@ Route::middleware(['auth:sanctum', 'active_user', 'approved_child', 'throttle:60
     // Children
     Route::prefix('children')->group(function () {
         Route::middleware('permission:manage_children')->group(function () {
-            Route::get('/',     [ChildController::class, 'index']);
+            Route::get('/', [ChildController::class, 'index']);
             Route::get('/{id}', [ChildController::class, 'show'])->whereNumber('id');
             Route::put('/{id}', [ChildController::class, 'update'])->whereNumber('id');
         });
         Route::middleware('permission:approve_children')->group(function () {
             Route::post('/{id}/approve', [ChildController::class, 'approve'])->whereNumber('id');
-            Route::post('/{id}/reject',  [ChildController::class, 'reject'])->whereNumber('id');
+            Route::post('/{id}/reject', [ChildController::class, 'reject'])->whereNumber('id');
         });
     });
 
@@ -68,14 +80,14 @@ Route::middleware(['auth:sanctum', 'active_user', 'approved_child', 'throttle:60
 
     // Therapists
     Route::prefix('therapists')->group(function () {
-        Route::get('/',                      [TherapistController::class, 'index']);
-        Route::get('/{id}',                  [TherapistController::class, 'show'])->whereNumber('id');
-        Route::get('/{id}/available-days',   [TherapistController::class, 'availableDays'])->whereNumber('id');
-        Route::get('/{id}/available-slots',  [TherapistController::class, 'availableSlots'])->whereNumber('id');
-        Route::get('/{id}/occupied-slots',   [TherapistController::class, 'occupiedSlots'])->whereNumber('id');
+        Route::get('/', [TherapistController::class, 'index']);
+        Route::get('/{id}', [TherapistController::class, 'show'])->whereNumber('id');
+        Route::get('/{id}/available-days', [TherapistController::class, 'availableDays'])->whereNumber('id');
+        Route::get('/{id}/available-slots', [TherapistController::class, 'availableSlots'])->whereNumber('id');
+        Route::get('/{id}/occupied-slots', [TherapistController::class, 'occupiedSlots'])->whereNumber('id');
         Route::middleware('permission:manage_therapists')->group(function () {
-            Route::post('/',       [TherapistController::class, 'store']);
-            Route::put('/{id}',    [TherapistController::class, 'update'])->whereNumber('id');
+            Route::post('/', [TherapistController::class, 'store']);
+            Route::put('/{id}', [TherapistController::class, 'update'])->whereNumber('id');
             Route::delete('/{id}', [TherapistController::class, 'destroy'])->whereNumber('id');
         });
     });
@@ -84,13 +96,13 @@ Route::middleware(['auth:sanctum', 'active_user', 'approved_child', 'throttle:60
     // Assessments
     Route::prefix('assessments')->group(function () {
         Route::middleware('permission:manage_assessments')->group(function () {
-            Route::get('/',                [AssessmentController::class, 'index']);
-            Route::post('/',               [AssessmentController::class, 'store']);
-            Route::put('/{assessment}',    [AssessmentController::class, 'update']);
+            Route::get('/', [AssessmentController::class, 'index']);
+            Route::post('/', [AssessmentController::class, 'store']);
+            Route::put('/{assessment}', [AssessmentController::class, 'update']);
             Route::delete('/{assessment}', [AssessmentController::class, 'destroy']);
             Route::post('/{assessment}/cancel', [AssessmentController::class, 'cancel']);
         });
-        Route::get('/{assessment}',            [AssessmentController::class, 'show']);
+        Route::get('/{assessment}', [AssessmentController::class, 'show']);
         Route::post('/{assessment}/complete', [AssessmentController::class, 'complete']);
     });
     Route::get('child/my-assessments', [AssessmentController::class, 'myAssessments']);
@@ -114,14 +126,14 @@ Route::middleware(['auth:sanctum', 'active_user', 'approved_child', 'throttle:60
     // Enrollments
     Route::prefix('enrollments')->group(function () {
         Route::middleware('permission:manage_enrollments')->group(function () {
-            Route::get('/',                      [EnrollmentController::class, 'index']);
-            Route::post('/',                     [EnrollmentController::class, 'store']);
-            Route::put('/{enrollment}',          [EnrollmentController::class, 'update']);
+            Route::get('/', [EnrollmentController::class, 'index']);
+            Route::post('/', [EnrollmentController::class, 'store']);
+            Route::put('/{enrollment}', [EnrollmentController::class, 'update']);
             Route::post('/{enrollment}/approve', [EnrollmentController::class, 'approve']);
-            Route::post('/{enrollment}/reject',  [EnrollmentController::class, 'reject']);
+            Route::post('/{enrollment}/reject', [EnrollmentController::class, 'reject']);
         });
-        Route::get('/{enrollment}',               [EnrollmentController::class, 'show']);
-        Route::get('/{enrollment}/fee-summary',   [EnrollmentController::class, 'feeSummary']);
+        Route::get('/{enrollment}', [EnrollmentController::class, 'show']);
+        Route::get('/{enrollment}/fee-summary', [EnrollmentController::class, 'feeSummary']);
     });
     Route::get('child/my-enrollment', [EnrollmentController::class, 'myEnrollment']);
 
@@ -129,14 +141,14 @@ Route::middleware(['auth:sanctum', 'active_user', 'approved_child', 'throttle:60
     Route::prefix('payments')->group(function () {
         Route::post('/child-slip-upload', [PaymentController::class, 'childSlipUpload']);
         Route::middleware('permission:manage_payments')->group(function () {
-            Route::get('/',          [PaymentController::class, 'index']);
-            Route::post('/manual',   [PaymentController::class, 'manualPayment']);
+            Route::get('/', [PaymentController::class, 'index']);
+            Route::post('/manual', [PaymentController::class, 'manualPayment']);
         });
         Route::middleware('permission:verify_payments')->group(function () {
             Route::post('/{id}/approve', [PaymentController::class, 'verify'])->whereNumber('id');
-            Route::post('/{id}/reject',  [PaymentController::class, 'reject'])->whereNumber('id');
+            Route::post('/{id}/reject', [PaymentController::class, 'reject'])->whereNumber('id');
         });
-        Route::get('/{id}',         [PaymentController::class, 'show'])->whereNumber('id');
+        Route::get('/{id}', [PaymentController::class, 'show'])->whereNumber('id');
         Route::get('/{id}/receipt', [PaymentController::class, 'receipt'])->whereNumber('id');
     });
     Route::middleware('permission:manage_payments')->group(function () {
@@ -146,7 +158,7 @@ Route::middleware(['auth:sanctum', 'active_user', 'approved_child', 'throttle:60
 
     // Reports
     Route::middleware('permission:view_finance_reports')->prefix('reports')->group(function () {
-        Route::get('/finance',  [ReportController::class, 'finance']);
+        Route::get('/finance', [ReportController::class, 'finance']);
         Route::get('/payments', [ReportController::class, 'payments']);
     });
 
