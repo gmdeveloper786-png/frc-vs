@@ -24,7 +24,7 @@ Route::prefix('auth')->middleware('throttle:10,1')->group(function () {
 });
 
 Route::prefix('integrations/accounting/v1')
-    ->middleware(['auth:sanctum', 'active_user', 'accounting_integration', 'throttle:60,1'])
+    ->middleware(['auth:accounting_integration', 'active_user', 'accounting_integration', 'throttle:60,1'])
     ->name('api.integrations.accounting.v1.')
     ->group(function (): void {
         Route::get('branches', [AccountingMasterDataController::class, 'branches'])->name('branches.index');

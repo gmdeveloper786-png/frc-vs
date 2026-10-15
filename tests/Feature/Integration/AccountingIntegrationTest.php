@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\Role;
 use App\Models\Service;
 use App\Models\User;
+use App\Support\AccountingIntegration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -36,7 +37,7 @@ class AccountingIntegrationTest extends TestCase
     public function test_incorrect_token_ability_is_rejected(): void
     {
         [$user] = $this->makeIntegrationUser();
-        $token = $user->createToken('test', ['accounting.services.read'])->plainTextToken;
+        $token = $user->createToken(AccountingIntegration::TOKEN_NAME, ['accounting.services.read'], now()->addDays(90))->plainTextToken;
 
         $this->withToken($token)
             ->getJson('/api/integrations/accounting/v1/branches')
@@ -53,7 +54,7 @@ class AccountingIntegrationTest extends TestCase
             'status' => 'publish',
         ]);
         [$user] = $this->makeIntegrationUser();
-        $token = $user->createToken('test', ['accounting.branches.read'])->plainTextToken;
+        $token = $user->createToken(AccountingIntegration::TOKEN_NAME, ['accounting.branches.read'], now()->addDays(90))->plainTextToken;
 
         $this->withToken($token)
             ->getJson('/api/integrations/accounting/v1/branches')
@@ -67,7 +68,7 @@ class AccountingIntegrationTest extends TestCase
     {
         Service::query()->create(['name' => 'School Readiness Program', 'status' => 'publish']);
         [$user] = $this->makeIntegrationUser();
-        $token = $user->createToken('test', ['accounting.services.read'])->plainTextToken;
+        $token = $user->createToken(AccountingIntegration::TOKEN_NAME, ['accounting.services.read'], now()->addDays(90))->plainTextToken;
 
         $this->withToken($token)
             ->getJson('/api/integrations/accounting/v1/services')
@@ -80,10 +81,10 @@ class AccountingIntegrationTest extends TestCase
     public function test_integration_token_is_denied_from_every_normal_api_area(): void
     {
         [$user] = $this->makeIntegrationUser();
-        $token = $user->createToken('test', [
+        $token = $user->createToken(AccountingIntegration::TOKEN_NAME, [
             'accounting.branches.read',
             'accounting.services.read',
-        ])->plainTextToken;
+        ], now()->addDays(90))->plainTextToken;
 
         foreach (['/api/me', '/api/children', '/api/enrollments', '/api/payments'] as $endpoint) {
             $this->withToken($token)->getJson($endpoint)->assertForbidden();
@@ -93,10 +94,10 @@ class AccountingIntegrationTest extends TestCase
     public function test_integration_token_cannot_modify_frc_records(): void
     {
         [$user] = $this->makeIntegrationUser();
-        $token = $user->createToken('test', [
+        $token = $user->createToken(AccountingIntegration::TOKEN_NAME, [
             'accounting.branches.read',
             'accounting.services.read',
-        ])->plainTextToken;
+        ], now()->addDays(90))->plainTextToken;
 
         $this->withToken($token)
             ->postJson('/api/branches', ['name' => 'Forbidden Branch', 'status' => 'publish'])
@@ -135,13 +136,13 @@ class AccountingIntegrationTest extends TestCase
     public function test_expired_and_revoked_tokens_are_rejected(): void
     {
         [$user] = $this->makeIntegrationUser();
-        $expired = $user->createToken('expired', ['accounting.branches.read'], now()->subMinute());
+        $expired = $user->createToken(AccountingIntegration::TOKEN_NAME, ['accounting.branches.read'], now()->subMinute());
 
         $this->withToken($expired->plainTextToken)
             ->getJson('/api/integrations/accounting/v1/branches')
             ->assertUnauthorized();
 
-        $active = $user->createToken('active', ['accounting.branches.read'], now()->addDay());
+        $active = $user->createToken(AccountingIntegration::TOKEN_NAME, ['accounting.branches.read'], now()->addDay());
         $plainTextToken = $active->plainTextToken;
         $active->accessToken->delete();
 
@@ -209,9 +210,9 @@ class AccountingIntegrationTest extends TestCase
     public function test_payment_and_enrollment_endpoints_require_their_own_ability(): void
     {
         [$user] = $this->makeIntegrationUser();
-        $masterData = $user->createToken('master', ['accounting.branches.read', 'accounting.services.read'])->plainTextToken;
-        $enrollmentsOnly = $user->createToken('enrollments', ['accounting.enrollments.read'])->plainTextToken;
-        $paymentsOnly = $user->createToken('payments', ['accounting.payments.read'])->plainTextToken;
+        $masterData = $user->createToken(AccountingIntegration::TOKEN_NAME, ['accounting.branches.read', 'accounting.services.read'], now()->addDays(90))->plainTextToken;
+        $enrollmentsOnly = $user->createToken(AccountingIntegration::TOKEN_NAME, ['accounting.enrollments.read'], now()->addDays(90))->plainTextToken;
+        $paymentsOnly = $user->createToken(AccountingIntegration::TOKEN_NAME, ['accounting.payments.read'], now()->addDays(90))->plainTextToken;
 
         $cases = [
             [$masterData, 'payments', 403], [$masterData, 'enrollments', 403],
@@ -229,8 +230,8 @@ class AccountingIntegrationTest extends TestCase
         $admin = User::factory()->admin()->create();
         $token = $admin->createToken('api-token', ['*'])->plainTextToken;
 
-        $this->withToken($token)->getJson('/api/integrations/accounting/v1/payments')->assertForbidden();
-        $this->withToken($token)->getJson('/api/integrations/accounting/v1/enrollments')->assertForbidden();
+        $this->withToken($token)->getJson('/api/integrations/accounting/v1/payments')->assertUnauthorized();
+        $this->withToken($token)->getJson('/api/integrations/accounting/v1/enrollments')->assertUnauthorized();
     }
 
     public function test_payments_expose_only_whitelisted_fields_and_include_soft_deleted_rows(): void
@@ -357,7 +358,7 @@ class AccountingIntegrationTest extends TestCase
     {
         [$user] = $this->makeIntegrationUser();
 
-        return $user->createToken('test', ['accounting.enrollments.read', 'accounting.payments.read'])->plainTextToken;
+        return $user->createToken(AccountingIntegration::TOKEN_NAME, ['accounting.enrollments.read', 'accounting.payments.read'], now()->addDays(90))->plainTextToken;
     }
 
     /** @return array{Enrollment, User} */
@@ -369,6 +370,184 @@ class AccountingIntegrationTest extends TestCase
         return [$this->makeEnrollment($child, $branch, $this->makeService(), $overrides), $child];
     }
 
+    public function test_provisioning_defaults_to_ninety_days_and_accepts_up_to_one_year(): void
+    {
+        $this->travelTo(now()->startOfMinute());
+        $this->withTemporaryAccountingEnv(function (string $environmentPath): void {
+            $this->artisan('frc:accounting-integration-token', ['--accounting-env' => $environmentPath])
+                ->expectsOutput('Token expires in 90 days. Re-run this command to rotate it.')
+                ->assertSuccessful();
+            $this->assertTrue($this->integrationToken()->expires_at->equalTo(now()->addDays(90)));
+
+            $this->artisan('frc:accounting-integration-token', ['--accounting-env' => $environmentPath, '--expires' => 365])
+                ->expectsOutput('Token expires in 365 days. Re-run this command to rotate it.')
+                ->assertSuccessful();
+            $this->assertTrue($this->integrationToken()->expires_at->equalTo(now()->addDays(365)));
+        });
+    }
+
+    public function test_a_five_year_token_needs_the_explicit_long_lived_flag(): void
+    {
+        $this->travelTo(now()->startOfMinute());
+        $this->withTemporaryAccountingEnv(function (string $environmentPath): void {
+            $this->artisan('frc:accounting-integration-token', ['--accounting-env' => $environmentPath, '--expires' => 1825])
+                ->expectsOutput('A lifetime above 365 days requires --allow-long-lived. Long-lived tokens remain usable for years if they leak.')
+                ->assertFailed();
+            $this->artisan('frc:accounting-integration-token', ['--accounting-env' => $environmentPath, '--expires' => 1826, '--allow-long-lived' => true])
+                ->expectsOutput('The --expires value must be between 1 and 365 days, or up to 1825 days with --allow-long-lived.')
+                ->assertFailed();
+            $this->assertDatabaseCount('personal_access_tokens', 0);
+            $this->assertMatchesRegularExpression('/^FRC_API_TOKEN=$/m', File::get($environmentPath));
+
+            $this->artisan('frc:accounting-integration-token', ['--accounting-env' => $environmentPath, '--expires' => 1825, '--allow-long-lived' => true])
+                ->expectsOutput('Token expires in 1825 days. Re-run this command to rotate it.')
+                ->expectsOutput('Long-lived token: keep the Accounting .env and its backups access-restricted, and revoke or rotate the token as soon as it may be exposed.')
+                ->assertSuccessful();
+
+            $token = $this->integrationToken();
+            $this->assertTrue($token->expires_at->equalTo(now()->addDays(1825)));
+            $this->assertSame(['accounting.branches.read', 'accounting.services.read', 'accounting.enrollments.read', 'accounting.payments.read'], $token->abilities);
+
+            // The token really authenticates near the end of its life and stops once it has expired.
+            $plainTextToken = $this->tokenFromEnv($environmentPath);
+            $this->travelTo(now()->addDays(1824));
+            $this->app['auth']->forgetGuards();
+            $this->withToken($plainTextToken)->getJson('/api/integrations/accounting/v1/branches')->assertOk();
+            $this->travelTo(now()->addDays(2));
+            $this->app['auth']->forgetGuards();
+            $this->withToken($plainTextToken)->getJson('/api/integrations/accounting/v1/branches')->assertUnauthorized();
+        });
+    }
+
+    public function test_with_production_sanctum_expiration_normal_tokens_expire_after_a_day_but_the_integration_token_lives_to_its_own_expiry(): void
+    {
+        config(['sanctum.expiration' => 1440]);
+        $this->travelTo(now()->startOfMinute());
+        Branch::query()->create(['name' => 'Main Branch', 'city' => 'Karachi', 'status' => 'publish']);
+        $child = User::factory()->approvedChild()->create();
+        $normal = $child->createToken('api-token')->plainTextToken;
+        [$integrationUser] = $this->makeIntegrationUser();
+        $integration = $integrationUser->createToken(AccountingIntegration::TOKEN_NAME, AccountingIntegration::ABILITIES, now()->addDays(1825))->plainTextToken;
+        $read = fn (string $token, string $uri) => $this->freshGuards()->withToken($token)->getJson($uri);
+
+        $read($normal, '/api/me')->assertOk();
+        $read($integration, '/api/integrations/accounting/v1/branches')->assertOk();
+
+        $this->travel(1441)->minutes();
+        $read($normal, '/api/me')->assertUnauthorized();
+        $read($integration, '/api/integrations/accounting/v1/branches')->assertOk();
+        $read($integration, '/api/me')->assertForbidden(); // denied before authentication by the allowlist middleware
+
+        $this->travelTo(now()->addDays(1823));
+        $read($integration, '/api/integrations/accounting/v1/payments')->assertOk();
+        $this->travelTo(now()->addDays(2));
+        $read($integration, '/api/integrations/accounting/v1/payments')->assertUnauthorized();
+    }
+
+    public function test_the_integration_guard_accepts_only_the_designated_restricted_token(): void
+    {
+        config(['sanctum.expiration' => 1440]);
+        [$user] = $this->makeIntegrationUser();
+        $uri = '/api/integrations/accounting/v1/branches';
+        $issue = fn (string $name, array $abilities, $expiresAt = 'default') => $user->createToken($name, $abilities, $expiresAt === 'default' ? now()->addDays(90) : $expiresAt)->plainTextToken;
+
+        $this->freshGuards()->withToken($issue(AccountingIntegration::TOKEN_NAME, ['accounting.branches.read']))->getJson($uri)->assertOk();
+        $rejected = [
+            'wildcard ability' => $issue(AccountingIntegration::TOKEN_NAME, ['*']),
+            'extra ability' => $issue(AccountingIntegration::TOKEN_NAME, ['accounting.branches.read', 'children.read']),
+            'no ability' => $issue(AccountingIntegration::TOKEN_NAME, []),
+            'unrelated token name' => $issue('other-tool', ['accounting.branches.read']),
+            'no individual expiry' => $issue(AccountingIntegration::TOKEN_NAME, ['accounting.branches.read'], null),
+            'expiry beyond five years' => $issue(AccountingIntegration::TOKEN_NAME, ['accounting.branches.read'], now()->addDays(1826)),
+            'malformed token' => 'not-a-real-token',
+        ];
+        foreach ($rejected as $case => $token) {
+            $this->assertSame(401, $this->freshGuards()->withToken($token)->getJson($uri)->status(), $case);
+        }
+
+        // A token named like the integration token but owned by another user is refused.
+        $impostor = User::factory()->create(['email' => 'impostor@example.test', 'status' => 'active']);
+        $impostorToken = $impostor->createToken(AccountingIntegration::TOKEN_NAME, ['accounting.branches.read'], now()->addDays(90))->plainTextToken;
+        $this->freshGuards()->withToken($impostorToken)->getJson($uri)->assertUnauthorized();
+
+        // An inactive integration identity is refused, and a revoked token always fails.
+        $valid = $user->createToken(AccountingIntegration::TOKEN_NAME, ['accounting.branches.read'], now()->addDays(90));
+        $user->update(['status' => 'inactive']);
+        $this->freshGuards()->withToken($valid->plainTextToken)->getJson($uri)->assertUnauthorized();
+        $user->update(['status' => 'active']);
+        $valid->accessToken->delete();
+        $this->freshGuards()->withToken($valid->plainTextToken)->getJson($uri)->assertUnauthorized();
+    }
+
+    public function test_a_long_lived_integration_token_still_cannot_write_or_reach_user_apis(): void
+    {
+        config(['sanctum.expiration' => 1440]);
+        [$user] = $this->makeIntegrationUser();
+        $token = $user->createToken(AccountingIntegration::TOKEN_NAME, AccountingIntegration::ABILITIES, now()->addDays(1825))->plainTextToken;
+
+        foreach (['postJson', 'putJson', 'deleteJson'] as $method) {
+            $this->assertContains($this->freshGuards()->withToken($token)->{$method}('/api/integrations/accounting/v1/payments', ['amount' => 1])->status(), [401, 403, 405]);
+        }
+        foreach (['/api/me', '/api/children', '/api/enrollments', '/api/payments'] as $endpoint) {
+            $this->assertContains($this->freshGuards()->withToken($token)->getJson($endpoint)->status(), [401, 403]);
+        }
+        $this->freshGuards()->withToken($token)->postJson('/api/branches', ['name' => 'Forbidden', 'status' => 'publish'])->assertForbidden();
+        $this->assertDatabaseCount('branches', 0);
+    }
+
+    private function freshGuards(): static
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this;
+    }
+
+    public function test_rotation_keeps_only_the_new_token_and_long_lived_rotation_still_revokes_the_old_one(): void
+    {
+        $this->withTemporaryAccountingEnv(function (string $environmentPath): void {
+            $this->artisan('frc:accounting-integration-token', ['--accounting-env' => $environmentPath])->assertSuccessful();
+            $first = $this->integrationToken();
+            $firstPlain = $this->tokenFromEnv($environmentPath);
+
+            $this->artisan('frc:accounting-integration-token', ['--accounting-env' => $environmentPath, '--expires' => 1825, '--allow-long-lived' => true])->assertSuccessful();
+            $second = $this->integrationToken();
+
+            $this->assertDatabaseCount('personal_access_tokens', 1);
+            $this->assertNotSame($first->id, $second->id);
+            $this->assertNotSame($firstPlain, $this->tokenFromEnv($environmentPath));
+            $this->app['auth']->forgetGuards();
+            $this->withToken($firstPlain)->getJson('/api/integrations/accounting/v1/branches')->assertUnauthorized();
+        });
+    }
+
+    private function withTemporaryAccountingEnv(\Closure $callback): void
+    {
+        $directory = storage_path('framework/testing/accounting-integration-'.uniqid());
+        $environmentPath = $directory.DIRECTORY_SEPARATOR.'.env';
+        File::ensureDirectoryExists($directory);
+        File::put($environmentPath, "FRC_API_BASE_URL=http://127.0.0.1:8001/api\nFRC_API_TOKEN=\n");
+
+        try {
+            $callback($environmentPath);
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
+    private function integrationToken(): PersonalAccessToken
+    {
+        $user = User::query()->where('email', 'frc-accounting-integration@localhost.invalid')->firstOrFail();
+
+        return PersonalAccessToken::query()->where('tokenable_id', $user->id)->latest('id')->firstOrFail();
+    }
+
+    private function tokenFromEnv(string $environmentPath): string
+    {
+        preg_match('/^FRC_API_TOKEN=(.+)$/m', File::get($environmentPath), $match);
+
+        return trim($match[1] ?? '');
+    }
+
     /** @return array{User, string} */
     private function makeIntegrationUser(): array
     {
@@ -376,7 +555,7 @@ class AccountingIntegrationTest extends TestCase
         $role = Role::query()->where('name', Role::ACCOUNTING_INTEGRATION)->firstOrFail();
 
         $user = User::factory()->create([
-            'email' => 'integration@example.test',
+            'email' => AccountingIntegration::IDENTITY_EMAIL,
             'password' => Hash::make($password),
             'role_id' => $role->id,
             'status' => 'active',

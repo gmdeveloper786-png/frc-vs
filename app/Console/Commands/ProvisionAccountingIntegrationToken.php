@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\AccountingIntegration;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -15,18 +16,44 @@ use Throwable;
 
 class ProvisionAccountingIntegrationToken extends Command
 {
-    private const IDENTITY_EMAIL = 'frc-accounting-integration@localhost.invalid';
+    private const IDENTITY_EMAIL = AccountingIntegration::IDENTITY_EMAIL;
 
-    private const TOKEN_NAME = 'frc-accounting-integration';
+    private const TOKEN_NAME = AccountingIntegration::TOKEN_NAME;
+
+    private const MAX_STANDARD_DAYS = AccountingIntegration::MAX_STANDARD_DAYS;
+
+    private const MAX_LONG_LIVED_DAYS = AccountingIntegration::MAX_LIFETIME_DAYS;
 
     /** @var string */
     protected $signature = 'frc:accounting-integration-token
         {--accounting-env= : Absolute path to the Laravel 13 .env file}
-        {--expires=90 : Token lifetime in days (1-365)}
+        {--expires=90 : Token lifetime in days: 1-365, or up to 1825 (5 years) together with --allow-long-lived}
+        {--allow-long-lived : Required for a lifetime above 365 days. A long-lived token stays usable for years if it leaks}
         {--revoke : Revoke integration tokens and clear the configured destination token}';
 
     /** @var string */
     protected $description = 'Provision, rotate, or revoke the restricted FRC Accounting integration token';
+
+    /** @var string */
+    protected $help = <<<'HELP'
+        Issues the restricted, read-only integration token (abilities: branches, services,
+        enrollments, payments) and writes it straight into the Accounting .env file; the
+        token is never displayed. Re-running rotates it: the previous token is revoked.
+
+        Lifetime: --expires defaults to 90 days and accepts 1-365 days. A lifetime above
+        365 days, up to 1825 days (5 years), additionally requires --allow-long-lived:
+
+          frc:accounting-integration-token --accounting-env=<path> --expires=1825 --allow-long-lived
+
+        Risk of long-lived tokens: if the Accounting .env, a backup or a log ever leaks the
+        token, it stays usable until it expires or is revoked. Prefer the shortest practical
+        lifetime, keep the .env and backups access-restricted, and revoke it (--revoke) or
+        rotate it as soon as it is no longer needed or may be exposed.
+
+        The integration routes authenticate through the dedicated accounting_integration
+        guard, which honours this token's own expiry. Sanctum's global
+        SANCTUM_TOKEN_EXPIRATION still applies unchanged to every ordinary API token.
+        HELP;
 
     public function handle(): int
     {
@@ -39,13 +66,8 @@ class ProvisionAccountingIntegrationToken extends Command
             return $this->revoke($environmentPath);
         }
 
-        $expiresInDays = filter_var($this->option('expires'), FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => 1, 'max_range' => 365],
-        ]);
-
-        if ($expiresInDays === false) {
-            $this->error('The --expires value must be between 1 and 365 days.');
-
+        $expiresInDays = $this->validatedLifetime();
+        if ($expiresInDays === null) {
             return self::FAILURE;
         }
 
@@ -76,8 +98,31 @@ class ProvisionAccountingIntegrationToken extends Command
         $this->info('Restricted integration identity and token provisioned successfully.');
         $this->line('The plaintext token was written directly to the Accounting .env file and was not displayed.');
         $this->line('Token expires in '.$expiresInDays.' days. Re-run this command to rotate it.');
+        if ($expiresInDays > self::MAX_STANDARD_DAYS) {
+            $this->warn('Long-lived token: keep the Accounting .env and its backups access-restricted, and revoke or rotate the token as soon as it may be exposed.');
+        }
 
         return self::SUCCESS;
+    }
+
+    /** The requested lifetime in days, or null after reporting why it is refused. */
+    private function validatedLifetime(): ?int
+    {
+        $days = filter_var($this->option('expires'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => self::MAX_LONG_LIVED_DAYS],
+        ]);
+        if ($days === false) {
+            $this->error('The --expires value must be between 1 and 365 days, or up to 1825 days with --allow-long-lived.');
+
+            return null;
+        }
+        if ($days > self::MAX_STANDARD_DAYS && ! (bool) $this->option('allow-long-lived')) {
+            $this->error('A lifetime above 365 days requires --allow-long-lived. Long-lived tokens remain usable for years if they leak.');
+
+            return null;
+        }
+
+        return $days;
     }
 
     private function revoke(string $environmentPath): int
@@ -153,7 +198,7 @@ class ProvisionAccountingIntegrationToken extends Command
 
         $token = $user->createToken(
             self::TOKEN_NAME,
-            ['accounting.branches.read', 'accounting.services.read', 'accounting.enrollments.read', 'accounting.payments.read'],
+            AccountingIntegration::ABILITIES,
             now()->addDays($expiresInDays),
         );
 

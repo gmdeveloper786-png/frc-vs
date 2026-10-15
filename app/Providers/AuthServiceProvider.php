@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Auth\AccountingIntegrationTokenGuard;
 use App\Models\Assessment;
 use App\Models\Enrollment;
 use App\Models\Payment;
@@ -13,6 +14,7 @@ use App\Policies\PaymentPolicy;
 use App\Policies\UserNotificationPolicy;
 use App\Policies\UserPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
+use Illuminate\Support\Facades\Auth;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -29,6 +31,7 @@ class AuthServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Only the integration routes use this guard; every other API route keeps auth:sanctum.
+        Auth::viaRequest('accounting-integration', app(AccountingIntegrationTokenGuard::class));
     }
 }

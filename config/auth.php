@@ -40,6 +40,12 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Bearer guard for the FRC Accounting integration routes only (App\Auth\AccountingIntegrationTokenGuard).
+        'accounting_integration' => [
+            'driver' => 'accounting-integration',
+            'provider' => 'users',
+        ],
     ],
 
     /*
