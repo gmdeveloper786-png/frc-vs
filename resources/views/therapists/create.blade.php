@@ -82,7 +82,8 @@
     <div class="row g-3">
         <div class="col-md-6">
             <label>CNIC Number</label>
-            <input type="text" name="cnic_number" value="{{ old('cnic_number') }}" class="form-control" placeholder="XXXXX-XXXXXXX-X">
+            <input type="text" name="cnic_number" value="{{ old('cnic_number') }}" class="form-control @error('cnic_number') is-invalid @enderror" placeholder="42301-5689756-5" maxlength="15" inputmode="numeric" data-cnic-mask>
+            @error('cnic_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <div class="col-md-6">
             <label>Qualification</label>

@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\ChildGrNumber;
+use App\Support\PakistaniNic;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -55,6 +57,14 @@ class User extends Authenticatable
         'documents' => 'array',
         'password' => 'hashed',
     ];
+
+    protected function nic(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value): ?string => $value !== null && trim($value) !== '' ? PakistaniNic::normalize($value) : $value,
+            set: fn (?string $value): ?string => $value !== null && trim($value) !== '' ? PakistaniNic::normalize($value) : null,
+        );
+    }
 
     protected static function booted(): void
     {

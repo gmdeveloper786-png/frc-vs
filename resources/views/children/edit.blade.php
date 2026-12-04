@@ -38,7 +38,7 @@
         </div>
         <div class="col-md-6">
             <label>NIC <span style="color:var(--danger)">*</span></label>
-            <input type="text" name="nic" value="{{ old('nic', $child->nic) }}" class="form-control @error('nic') is-invalid @enderror" placeholder="42301-5689756-5" maxlength="15" inputmode="numeric" data-cnic-mask>
+            <input type="text" name="nic" value="{{ old('nic', $child->nic ? \App\Support\PakistaniNic::normalize($child->nic) : '') }}" class="form-control @error('nic') is-invalid @enderror" placeholder="42301-5689756-5" maxlength="15" inputmode="numeric" data-cnic-mask>
             @error('nic') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <div class="col-md-6">

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\PakistaniNic;
 use App\Support\StaffBranchScope;
 use App\Support\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
@@ -26,6 +27,10 @@ class StoreTherapistRequest extends FormRequest
         if ($user && ($locked = StaffBranchScope::lockedBranchId($user))) {
             $this->merge(['branch_id' => $locked]);
         }
+
+        if ($this->filled('cnic_number') && is_string($this->input('cnic_number'))) {
+            $this->merge(['cnic_number' => PakistaniNic::normalize($this->input('cnic_number'))]);
+        }
     }
 
     public function rules(): array
@@ -48,7 +53,7 @@ class StoreTherapistRequest extends FormRequest
             'whatsapp_number'  => ['nullable', 'string', 'max:20'],
             'gender'           => ['nullable', 'in:male,female,other'],
             'date_of_birth'    => ['nullable', 'date', 'before:today'],
-            'cnic_number'      => ['nullable', 'string', 'max:20'],
+            'cnic_number'      => ['nullable', 'string', 'max:15', 'regex:' . PakistaniNic::REGEX],
             'address'          => ['nullable', 'string', 'max:1000'],
             'qualification'    => ['nullable', 'string', 'max:255'],
             'working_days'     => ['nullable', 'array'],
@@ -61,6 +66,13 @@ class StoreTherapistRequest extends FormRequest
             'documents.*'      => UploadRules::document(required: false),
             'profile_status'   => ['nullable', 'in:active,inactive'],
             'status'           => ['nullable', 'in:active,inactive'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'cnic_number.regex' => PakistaniNic::MESSAGE,
         ];
     }
 }

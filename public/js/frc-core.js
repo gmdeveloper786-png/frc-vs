@@ -4,12 +4,11 @@
 (function () {
     'use strict';
 
-    document.addEventListener('input', function (event) {
-        var el = event.target;
+    function formatCnicInput(el) {
         if (!el || !el.matches || !el.matches('[data-cnic-mask]')) {
             return;
         }
-        var digits = el.value.replace(/\D/g, '').slice(0, 13);
+        var digits = String(el.value || '').replace(/\D/g, '').slice(0, 13);
         var formatted = digits;
         if (digits.length > 5 && digits.length <= 12) {
             formatted = digits.slice(0, 5) + '-' + digits.slice(5);
@@ -19,7 +18,17 @@
         if (el.value !== formatted) {
             el.value = formatted;
         }
+    }
+
+    document.addEventListener('input', function (event) {
+        formatCnicInput(event.target);
     });
+
+    document.addEventListener('change', function (event) {
+        formatCnicInput(event.target);
+    });
+
+    document.querySelectorAll('[data-cnic-mask]').forEach(formatCnicInput);
 
     document.addEventListener('click', function (event) {
         var passToggle = event.target.closest('[data-pass-toggle]');

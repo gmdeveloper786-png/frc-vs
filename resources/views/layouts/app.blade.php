@@ -234,7 +234,7 @@
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js" nonce="{{ $cspNonce }}"></script>
-<script src="{{ asset('js/frc-core.js') }}" nonce="{{ $cspNonce }}"></script>
+<script src="{{ asset('js/frc-core.js') }}?v={{ filemtime(public_path('js/frc-core.js')) }}" nonce="{{ $cspNonce }}"></script>
 <script src="{{ asset('js/frc-layout.js') }}" nonce="{{ $cspNonce }}"></script>
 @stack('scripts')
 </body>
