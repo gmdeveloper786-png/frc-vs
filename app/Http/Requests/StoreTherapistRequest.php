@@ -53,7 +53,7 @@ class StoreTherapistRequest extends FormRequest
             'whatsapp_number'  => ['nullable', 'string', 'max:20'],
             'gender'           => ['nullable', 'in:male,female,other'],
             'date_of_birth'    => ['nullable', 'date', 'before:today'],
-            'cnic_number'      => ['nullable', 'string', 'max:15', 'regex:' . PakistaniNic::REGEX],
+            'cnic_number'      => ['nullable', 'string', 'max:15', 'regex:' . PakistaniNic::REGEX, Rule::unique('therapist_profiles', 'cnic_number')],
             'address'          => ['nullable', 'string', 'max:1000'],
             'qualification'    => ['nullable', 'string', 'max:255'],
             'working_days'     => ['nullable', 'array'],
