@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\Money;
+use Illuminate\Validation\ValidationException;
 
 class FeeCalculationService
 {
@@ -17,6 +18,24 @@ class FeeCalculationService
         int $totalSessions,
         float $discountPercentage
     ): array {
+        if ($pricePerSession < 0) {
+            throw ValidationException::withMessages([
+                'price_per_session' => ['Price per session cannot be negative.'],
+            ]);
+        }
+
+        if ($totalSessions < 0) {
+            throw ValidationException::withMessages([
+                'total_sessions' => ['Total sessions cannot be negative.'],
+            ]);
+        }
+
+        if ($discountPercentage < 0 || $discountPercentage > 100) {
+            throw ValidationException::withMessages([
+                'discount_percentage' => ['Discount percentage must be between 0 and 100.'],
+            ]);
+        }
+
         $subtotal       = Money::round($pricePerSession * $totalSessions);
         $discountAmount = Money::percentOf($subtotal, $discountPercentage);
         $finalTotal     = Money::sub($subtotal, $discountAmount);

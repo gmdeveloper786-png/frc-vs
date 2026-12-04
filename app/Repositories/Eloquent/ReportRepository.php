@@ -77,6 +77,7 @@ class ReportRepository implements ReportRepositoryInterface
                 'enrollment.branch:id,name',
                 'enrollment.service:id,name',
                 'enrollment.therapist:id,full_name',
+                'enrollment.paidPayments:id,enrollment_id,amount',
                 'enrollment:id,child_id,branch_id,service_id,therapist_id,final_total,paid_amount,remaining_amount,payment_status,status',
             ])
             ->orderByDesc('payment_date')
@@ -96,6 +97,7 @@ class ReportRepository implements ReportRepositoryInterface
                 'enrollment.service',
                 'enrollment.therapist',
                 'enrollment.child',
+                'enrollment.paidPayments',
             ])
             ->orderByDesc('payment_date')
             ->orderByDesc('id')

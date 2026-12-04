@@ -36,7 +36,7 @@ class SessionOccurrenceDetailService
             $occStatus = (string) ($row['status'] ?? $sch->status);
             $rawStatus = $this->occurrenceState->rawEffectiveStatus($sch, $sessionDay);
             $row['can_complete_session_now'] = $this->occurrenceState->canCompleteStatus($rawStatus)
-                && ($rawStatus === 'in_progress' || SessionTimeSlotParser::isSessionDayToday($sessionDay));
+                && SessionTimeSlotParser::isSessionDayToday($sessionDay);
             $row['session_action_window_passed'] = $rawStatus === 'scheduled'
                 && SessionTimeSlotParser::isSessionDayPast($sessionDay);
             $row['session_number'] = $this->progressNotes->resolveSessionNumber($sch, $sessionDay);
@@ -89,6 +89,21 @@ class SessionOccurrenceDetailService
             $schedule->enrollment?->child?->full_name ?? '—',
         );
 
+        $linkedMakeup = null;
+        if (! $schedule->is_makeup) {
+            $linkedMakeup = EnrollmentSchedule::query()
+                ->with('therapist:id,full_name')
+                ->where('is_makeup', true)
+                ->where('makeup_for_schedule_id', $schedule->id)
+                ->whereDate('makeup_for_date', $occurrence->toDateString())
+                ->where('status', '!=', 'cancelled')
+                ->first();
+        }
+
+        $makeupForSchedule = $schedule->is_makeup && $schedule->makeup_for_schedule_id
+            ? EnrollmentSchedule::query()->find($schedule->makeup_for_schedule_id, ['id', 'therapist_id'])
+            : null;
+
         return [
             'occurrence_date_iso'      => $occurrence->toDateString(),
             'session_date_label'     => $occurrence->format('l, d M Y'),
@@ -100,6 +115,16 @@ class SessionOccurrenceDetailService
             'branch_name'            => $schedule->branch?->name ?? $schedule->enrollment?->branch?->name ?? '—',
             'status'                 => $status,
             'status_label'           => $this->statusLabel($status),
+            'is_makeup'              => (bool) $schedule->is_makeup,
+            'makeup_for_schedule_id' => $schedule->makeup_for_schedule_id,
+            'makeup_for_date'        => $schedule->makeup_for_date?->toDateString(),
+            'makeup_for_therapist_id' => $makeupForSchedule?->therapist_id,
+            'makeup_schedule_id'     => $linkedMakeup?->id,
+            'makeup_session_date'    => $linkedMakeup?->session_date?->toDateString(),
+            'makeup_time_slot'       => $linkedMakeup?->time_slot,
+            'makeup_therapist_id'    => $linkedMakeup?->therapist_id,
+            'makeup_therapist_name'  => $linkedMakeup?->therapist?->full_name,
+            'session_notes'          => $occurrenceRow?->session_notes ?? $schedule->session_notes,
             'child_id'               => $schedule->enrollment?->child_id,
             'enrollment_id'          => $schedule->enrollment_id,
             'service_id'             => $schedule->enrollment?->service_id,
@@ -123,6 +148,7 @@ class SessionOccurrenceDetailService
         $status = $this->occurrenceState->normalizeDisplayStatus($status);
 
         return match ($status) {
+            'cancelled' => 'Rescheduled',
             'no_show' => 'No Show',
             default => ucfirst(str_replace('_', ' ', $status)),
         };

@@ -37,7 +37,12 @@
             @error('father_name') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <div class="col-md-6">
-            <label>Email <span style="color:var(--danger)">*</span></label>
+            <label>NIC <span style="color:var(--danger)">*</span></label>
+            <input type="text" name="nic" value="{{ old('nic', $child->nic) }}" class="form-control @error('nic') is-invalid @enderror" placeholder="42301-5689756-5" maxlength="15" inputmode="numeric" data-cnic-mask>
+            @error('nic') <div class="invalid-feedback">{{ $message }}</div> @enderror
+        </div>
+        <div class="col-md-6">
+            <label>Email <span class="text-muted" style="font-weight:400;font-size:12px;">(Optional)</span></label>
             <input type="email" name="email" value="{{ old('email', $child->email) }}" class="form-control @error('email') is-invalid @enderror">
             @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>

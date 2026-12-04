@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\StaffBranchScope;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class PaymentPolicy
@@ -25,8 +26,9 @@ class PaymentPolicy
             return (int) $payment->child_id === (int) $user->id;
         }
 
-        return $user->hasPermission('manage_payments')
-            || $user->hasPermission('verify_payments');
+        return ($user->hasPermission('manage_payments')
+            || $user->hasPermission('verify_payments'))
+            && $this->matchesAdminBranch($user, $payment);
     }
 
     public function viewReceipt(User $user, Payment $payment): bool
@@ -35,7 +37,8 @@ class PaymentPolicy
             return (int) $payment->child_id === (int) $user->id;
         }
 
-        return $user->hasPermission('manage_payments');
+        return $user->hasPermission('manage_payments')
+            && $this->matchesAdminBranch($user, $payment);
     }
 
     public function create(User $user): bool
@@ -51,11 +54,25 @@ class PaymentPolicy
 
     public function verify(User $user, Payment $payment): bool
     {
-        return $user->hasPermission('verify_payments');
+        return $user->hasPermission('verify_payments')
+            && $this->matchesAdminBranch($user, $payment);
     }
 
     public function reject(User $user, Payment $payment): bool
     {
-        return $user->hasPermission('verify_payments');
+        return $user->hasPermission('verify_payments')
+            && $this->matchesAdminBranch($user, $payment);
+    }
+
+    private function matchesAdminBranch(User $user, Payment $payment): bool
+    {
+        if (! $user->isAdmin() || $user->isSuperAdmin()) {
+            return true;
+        }
+
+        $payment->loadMissing(['enrollment', 'child']);
+        $branchId = $payment->enrollment?->branch_id ?? $payment->child?->branch_id;
+
+        return StaffBranchScope::matchesAdminBranch($user, $branchId !== null ? (int) $branchId : null);
     }
 }

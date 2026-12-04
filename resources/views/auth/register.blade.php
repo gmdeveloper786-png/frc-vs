@@ -71,10 +71,17 @@
                             class="form-control" placeholder="Father's name">
                     </div>
                     <div>
-                        <label>Email Address <span style="color:var(--danger)">*</span></label>
+                        <label>NIC <span style="color:var(--danger)">*</span></label>
+                        <input type="text" name="nic" value="{{ old('nic') }}"
+                            class="form-control @error('nic') is-invalid @enderror"
+                            placeholder="42301-5689756-5" maxlength="15" inputmode="numeric" data-cnic-mask required>
+                        @error('nic') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label>Email Address <span style="font-size:12px;color:var(--text-muted);font-weight:400;">(Optional)</span></label>
                         <input type="email" name="email" value="{{ old('email') }}"
                             class="form-control @error('email') is-invalid @enderror"
-                            placeholder="email@example.com" required>
+                            placeholder="email@example.com">
                         @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
                     <div>
@@ -331,6 +338,7 @@ function validateStep1() {
     let firstInvalid = null;
 
     const fullName = registerForm.querySelector('[name="full_name"]');
+    const nic = registerForm.querySelector('[name="nic"]');
     const email = registerForm.querySelector('[name="email"]');
     const password = registerForm.querySelector('[name="password"]');
     const passwordConfirmation = registerForm.querySelector('[name="password_confirmation"]');
@@ -348,13 +356,20 @@ function validateStep1() {
         valid = false;
     }
 
+    const nicVal = nic.value.trim();
+    if (!nicVal) {
+        setFieldError(nic, 'NIC is required.');
+        firstInvalid = firstInvalid || nic;
+        valid = false;
+    } else if (!/^\d{5}-?\d{7}-?\d$/.test(nicVal)) {
+        setFieldError(nic, 'NIC must be a valid 13-digit CNIC (e.g. 42301-5689756-5).');
+        firstInvalid = firstInvalid || nic;
+        valid = false;
+    }
+
     const emailVal = email.value.trim();
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailVal) {
-        setFieldError(email, 'Email address is required.');
-        firstInvalid = firstInvalid || email;
-        valid = false;
-    } else if (!emailPattern.test(emailVal)) {
+    if (emailVal && !emailPattern.test(emailVal)) {
         setFieldError(email, 'Please enter a valid email address.');
         firstInvalid = firstInvalid || email;
         valid = false;

@@ -584,8 +584,8 @@ class NotificationService
         $dateLabel = $schedule->session_date?->format('d M Y') ?? ($schedule->day ?? 'scheduled day');
         $this->inbox->createForUsers(
             [(int) $child->id],
-            'Session Cancelled',
-            "Your session on {$dateLabel} has been cancelled. Please contact the centre for rescheduling.",
+            'Session Rescheduled',
+            "Your session on {$dateLabel} has been marked for rescheduling. Please contact the centre for a makeup slot.",
             UserNotification::TYPE_SESSION_CANCELLED,
             'sessions',
             $schedule->id,
@@ -600,8 +600,8 @@ class NotificationService
         $staffIds = $this->staffIdsForEnrollmentBranch($enrollment);
         $this->inbox->createForUsers(
             $staffIds,
-            'Session Cancelled',
-            $child->full_name . "'s session on {$dateLabel} was cancelled.",
+            'Session Rescheduled',
+            $child->full_name . "'s session on {$dateLabel} was marked for rescheduling.",
             UserNotification::TYPE_SESSION_CANCELLED,
             'sessions',
             $schedule->id,

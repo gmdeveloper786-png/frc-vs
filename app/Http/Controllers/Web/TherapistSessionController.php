@@ -252,8 +252,8 @@ class TherapistSessionController extends Controller
         return redirect()->back()->with(
             'success',
             $count > 1
-                ? "Group session cancelled for {$count} children."
-                : 'Session cancelled.',
+                ? "Group session marked for rescheduling for {$count} children."
+                : 'Session marked for rescheduling.',
         );
     }
 
@@ -299,7 +299,7 @@ class TherapistSessionController extends Controller
             'session_date'        => ['required', 'date'],
             'cancellation_reason' => ['required', 'string', 'max:5000', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (trim((string) $value) === '') {
-                    $fail('Cancellation reason is required.');
+                    $fail('Reschedule reason is required.');
                 }
             }],
         ]);
@@ -312,7 +312,7 @@ class TherapistSessionController extends Controller
             trim($data['cancellation_reason']),
         );
 
-        return redirect()->back()->with('success', 'Session cancelled.');
+        return redirect()->back()->with('success', 'Session marked for rescheduling.');
     }
 
     public function noShow(Request $request, EnrollmentSchedule $schedule): RedirectResponse

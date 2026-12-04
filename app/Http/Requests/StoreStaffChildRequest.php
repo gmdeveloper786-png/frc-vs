@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\PakistaniNic;
 use App\Support\StaffBranchScope;
 use App\Support\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
@@ -23,6 +24,10 @@ class StoreStaffChildRequest extends FormRequest
             'disability_ids' => $this->input('disability_ids', []),
         ];
 
+        if ($this->has('nic') && is_string($this->input('nic'))) {
+            $payload['nic'] = PakistaniNic::normalize($this->input('nic'));
+        }
+
         if ($lockedBranch = StaffBranchScope::lockedBranchId($this->user())) {
             $payload['branch_id'] = $lockedBranch;
         }
@@ -35,7 +40,8 @@ class StoreStaffChildRequest extends FormRequest
         return [
             'full_name'        => ['required', 'string', 'max:255'],
             'father_name'      => ['nullable', 'string', 'max:255'],
-            'email'            => ['required', 'email', 'max:255', 'unique:users,email'],
+            'email'            => ['nullable', 'email', 'max:255', 'unique:users,email'],
+            'nic'              => ['required', 'string', 'max:15', 'regex:' . PakistaniNic::REGEX, 'unique:users,nic'],
             'password'         => ['required', 'string', 'confirmed', Password::defaults()],
             'age'              => ['nullable', 'integer', 'min:0', 'max:120'],
             'gender'           => ['nullable', 'in:male,female,other'],
@@ -54,6 +60,13 @@ class StoreStaffChildRequest extends FormRequest
             'other_disability' => ['nullable', 'string', 'max:500'],
             'documents'        => ['nullable', 'array'],
             'documents.*'      => UploadRules::document(required: false),
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'nic.regex' => PakistaniNic::MESSAGE,
         ];
     }
 

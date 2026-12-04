@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 @section('title', 'Profile')
 @section('page-title', 'Profile')
 
@@ -19,6 +19,9 @@
                             <h2 class="child-profile-display-name">{{ $user->full_name ?? '—' }}</h2>
                             @if($user->gr_number)
                                 <p class="child-profile-gr mb-1" style="font-family:monospace;font-size:14px;color:var(--navy);">GR No. {{ $user->gr_number ?? '—' }}</p>
+                            @endif
+                            @if($user->nic)
+                                <p class="child-profile-gr mb-1" style="font-family:monospace;font-size:13px;color:var(--text-muted);">NIC: {{ $user->nic }}</p>
                             @endif
                             <p class="child-profile-email mb-0">{{ $user->email ?? '—' }}</p>
                             @if($user->status)

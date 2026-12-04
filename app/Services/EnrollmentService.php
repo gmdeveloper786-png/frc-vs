@@ -63,37 +63,6 @@ class EnrollmentService
 
         $isGroup = count($childIds) > 1;
 
-        $childrenById = User::query()
-            ->whereIn('id', $childIds)
-            ->get(['id', 'full_name'])
-            ->keyBy('id');
-
-        foreach ($schedules as $s) {
-            $day  = (string) $s['day'];
-            $slot = (string) $s['time_slot'];
-
-            if (! $isGroup && $this->repository->therapistSlotOccupied($therapistId, $day, $slot)) {
-                throw ValidationException::withMessages([
-                    'schedules' => ["This therapist is already booked for {$day} ({$slot}). Choose another slot."],
-                ]);
-            }
-
-            if ($isGroup && $this->repository->therapistSlotOccupied($therapistId, $day, $slot)) {
-                throw ValidationException::withMessages([
-                    'schedules' => ["This therapist is already booked for {$day} ({$slot}). Choose another slot or therapist."],
-                ]);
-            }
-
-            foreach ($childIds as $childId) {
-                if ($this->repository->childSlotOccupied($childId, $day, $slot)) {
-                    $name = $childrenById[$childId]?->full_name ?? 'Child';
-                    throw ValidationException::withMessages([
-                        'schedules' => ["{$name} already has another programme at {$day} ({$slot}). Pick a different slot or remove that child."],
-                    ]);
-                }
-            }
-        }
-
         $baseCount     = count($schedules);
         $totalSessions = $this->feeCalc->calculateTotalSessions(
             $baseCount,
@@ -158,22 +127,66 @@ class EnrollmentService
             'updated_by'          => $createdBy,
         ];
 
-        return DB::transaction(function () use ($childIds, $sharedEnrollmentFields, $scheduleData): array {
-            $created = [];
+        try {
+            $created = DB::transaction(function () use ($therapistId, $childIds, $isGroup, $schedules, $sharedEnrollmentFields, $scheduleData): array {
+                User::query()->whereKey($therapistId)->lockForUpdate()->first();
+                $childrenById = User::query()
+                    ->whereIn('id', $childIds)
+                    ->lockForUpdate()
+                    ->get(['id', 'full_name'])
+                    ->keyBy('id');
 
-            foreach ($childIds as $childId) {
-                $enrollment = $this->repository->create(
-                    array_merge($sharedEnrollmentFields, ['child_id' => $childId]),
-                    $scheduleData,
-                );
+                foreach ($schedules as $s) {
+                    $day  = (string) $s['day'];
+                    $slot = (string) $s['time_slot'];
 
-                $enrollment = $enrollment->fresh(['child', 'therapist', 'service', 'branch', 'schedules']);
-                $this->enrollmentNotifications->afterCreate($enrollment);
-                $created[] = $enrollment;
+                    if (! $isGroup && $this->repository->therapistSlotOccupied($therapistId, $day, $slot)) {
+                        throw ValidationException::withMessages([
+                            'schedules' => ["This therapist is already booked for {$day} ({$slot}). Choose another slot."],
+                        ]);
+                    }
+
+                    if ($isGroup && $this->repository->therapistSlotOccupied($therapistId, $day, $slot)) {
+                        throw ValidationException::withMessages([
+                            'schedules' => ["This therapist is already booked for {$day} ({$slot}). Choose another slot or therapist."],
+                        ]);
+                    }
+
+                    foreach ($childIds as $childId) {
+                        if ($this->repository->childSlotOccupied($childId, $day, $slot)) {
+                            $name = $childrenById[$childId]?->full_name ?? 'Child';
+                            throw ValidationException::withMessages([
+                                'schedules' => ["{$name} already has another programme at {$day} ({$slot}). Pick a different slot or remove that child."],
+                            ]);
+                        }
+                    }
+                }
+
+                $created = [];
+
+                foreach ($childIds as $childId) {
+                    $enrollment = $this->repository->create(
+                        array_merge($sharedEnrollmentFields, ['child_id' => $childId]),
+                        $scheduleData,
+                    );
+
+                    $created[] = $enrollment->fresh(['child', 'therapist', 'service', 'branch', 'schedules']);
+                }
+
+                return $created;
+            });
+        } catch (\Throwable $e) {
+            if ($discountFilePath !== null) {
+                $this->secureFiles->delete($discountFilePath);
             }
+            throw $e;
+        }
 
-            return $created;
-        });
+        foreach ($created as $enrollment) {
+            $this->enrollmentNotifications->afterCreate($enrollment);
+        }
+
+        return $created;
     }
 
     public function create(array $data, int $createdBy, $discountFile = null): Enrollment
@@ -195,19 +208,6 @@ class EnrollmentService
         $therapistId = (int) $data['therapist_id'];
         $childId     = (int) $enrollment->child_id;
 
-        foreach ($schedules as $s) {
-            if ($this->repository->therapistSlotOccupied($therapistId, (string) $s['day'], (string) $s['time_slot'], $enrollment->id)) {
-                throw ValidationException::withMessages([
-                    'schedules' => ["This therapist is already booked for {$s['day']} ({$s['time_slot']}). Choose another slot."],
-                ]);
-            }
-            if ($this->repository->childSlotOccupied($childId, (string) $s['day'], (string) $s['time_slot'], $enrollment->id)) {
-                throw ValidationException::withMessages([
-                    'schedules' => ["This child already has another programme at {$s['day']} ({$s['time_slot']}). They cannot be in two sessions at the same time — pick a different slot."],
-                ]);
-            }
-        }
-
         $baseCount = count($schedules);
         $totalSessions = $this->feeCalc->calculateTotalSessions(
             $baseCount,
@@ -222,13 +222,6 @@ class EnrollmentService
             (float) ($data['discount_percentage'] ?? 0),
         );
 
-        $paidSum = $enrollment->sumPaidFromPayments();
-        if ($totals['final_total'] + 1e-6 < $paidSum) {
-            throw ValidationException::withMessages([
-                'price_per_session' => ['Total fee cannot be less than verified payments (' . frc_pkr($paidSum) . ').'],
-            ]);
-        }
-
         $isHighDiscount = $this->feeCalc->isHighDiscount((float) ($data['discount_percentage'] ?? 0));
 
         if ($isHighDiscount && empty($data['discount_reason'])) {
@@ -237,37 +230,13 @@ class EnrollmentService
             ]);
         }
 
-        $discountFilePath = $enrollment->discount_file;
+        $oldDiscountFile = $enrollment->discount_file;
+        $newDiscountFile = null;
+        $discountFilePath = $oldDiscountFile;
         if ($discountFile) {
-            if ($enrollment->discount_file) {
-                $this->secureFiles->delete($enrollment->discount_file);
-            }
-            $discountFilePath = $this->secureFiles->store($discountFile, 'enrollments/discount-files');
+            $newDiscountFile = $this->secureFiles->store($discountFile, 'enrollments/discount-files');
+            $discountFilePath = $newDiscountFile;
         }
-
-        $status = $isHighDiscount ? 'pending_super_admin_approval' : ($data['status'] ?? $enrollment->status);
-
-        $enrollmentData = [
-            'child_id'             => $childId,
-            'branch_id'            => $data['branch_id'],
-            'service_id'           => $data['service_id'],
-            'therapist_id'         => $data['therapist_id'],
-            'price_per_session'    => $data['price_per_session'],
-            'total_sessions'       => $totalSessions,
-            'subtotal'             => $totals['subtotal'],
-            'discount_percentage'  => $data['discount_percentage'] ?? 0,
-            'discount_amount'      => $totals['discount_amount'],
-            'final_total'          => $totals['final_total'],
-            'repeat_weekly'        => $data['repeat_weekly'] ?? false,
-            'schedule_start_date'  => $data['schedule_start_date'],
-            'duration_value'       => $data['duration_value'] ?? null,
-            'duration_unit'        => $data['duration_unit'] ?? null,
-            'discount_reason'      => $data['discount_reason'] ?? null,
-            'discount_file'        => $discountFilePath,
-            'zakat_eligibility'    => $data['zakat_eligibility'],
-            'status'               => $status,
-            'updated_by'           => $updatedBy,
-        ];
 
         $scheduleData = array_map(fn($s) => [
             'therapist_id' => $data['therapist_id'],
@@ -277,11 +246,89 @@ class EnrollmentService
             'status'       => 'scheduled',
         ], $schedules);
 
-        $enrollment = $this->repository->updateWithSchedules($enrollment, $enrollmentData, $scheduleData);
+        try {
+            $enrollment = DB::transaction(function () use (
+                $enrollment,
+                $schedules,
+                $therapistId,
+                $childId,
+                $totals,
+                $totalSessions,
+                $isHighDiscount,
+                $data,
+                $discountFilePath,
+                $updatedBy,
+                $scheduleData
+            ): Enrollment {
+                $lockedEnrollment = Enrollment::query()
+                    ->whereKey($enrollment->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-        $this->repository->recalculatePaidAmount($enrollment);
+                User::query()->whereKey($therapistId)->lockForUpdate()->first();
+                User::query()->whereKey($childId)->lockForUpdate()->first();
 
-        $enrollment = $enrollment->fresh(['child', 'branch', 'service', 'therapist', 'schedules']);
+                foreach ($schedules as $s) {
+                    if ($this->repository->therapistSlotOccupied($therapistId, (string) $s['day'], (string) $s['time_slot'], $lockedEnrollment->id)) {
+                        throw ValidationException::withMessages([
+                            'schedules' => ["This therapist is already booked for {$s['day']} ({$s['time_slot']}). Choose another slot."],
+                        ]);
+                    }
+                    if ($this->repository->childSlotOccupied($childId, (string) $s['day'], (string) $s['time_slot'], $lockedEnrollment->id)) {
+                        throw ValidationException::withMessages([
+                            'schedules' => ["This child already has another programme at {$s['day']} ({$s['time_slot']}). They cannot be in two sessions at the same time — pick a different slot."],
+                        ]);
+                    }
+                }
+
+                $lockedEnrollment->unsetRelation('paidPayments');
+                $paidSum = $lockedEnrollment->sumPaidFromPayments();
+                if ($totals['final_total'] + 1e-6 < $paidSum) {
+                    throw ValidationException::withMessages([
+                        'price_per_session' => ['Total fee cannot be less than verified payments (' . frc_pkr($paidSum) . ').'],
+                    ]);
+                }
+
+                $status = $isHighDiscount ? 'pending_super_admin_approval' : ($data['status'] ?? $lockedEnrollment->status);
+
+                $enrollmentData = [
+                    'child_id'             => $childId,
+                    'branch_id'            => $data['branch_id'],
+                    'service_id'           => $data['service_id'],
+                    'therapist_id'         => $data['therapist_id'],
+                    'price_per_session'    => $data['price_per_session'],
+                    'total_sessions'       => $totalSessions,
+                    'subtotal'             => $totals['subtotal'],
+                    'discount_percentage'  => $data['discount_percentage'] ?? 0,
+                    'discount_amount'      => $totals['discount_amount'],
+                    'final_total'          => $totals['final_total'],
+                    'repeat_weekly'        => $data['repeat_weekly'] ?? false,
+                    'schedule_start_date'  => $data['schedule_start_date'],
+                    'duration_value'       => $data['duration_value'] ?? null,
+                    'duration_unit'        => $data['duration_unit'] ?? null,
+                    'discount_reason'      => $data['discount_reason'] ?? null,
+                    'discount_file'        => $discountFilePath,
+                    'zakat_eligibility'    => $data['zakat_eligibility'],
+                    'status'               => $status,
+                    'updated_by'           => $updatedBy,
+                ];
+
+                $updated = $this->repository->updateWithSchedules($lockedEnrollment, $enrollmentData, $scheduleData);
+                $updated->unsetRelation('paidPayments');
+                $this->repository->recalculatePaidAmount($updated);
+
+                return $updated->fresh(['child', 'branch', 'service', 'therapist', 'schedules']);
+            });
+        } catch (\Throwable $e) {
+            if ($newDiscountFile !== null) {
+                $this->secureFiles->delete($newDiscountFile);
+            }
+            throw $e;
+        }
+
+        if ($newDiscountFile !== null && $oldDiscountFile) {
+            $this->secureFiles->delete($oldDiscountFile);
+        }
 
         $this->enrollmentNotifications->afterUpdate($enrollment, $beforeSnapshot);
 
@@ -290,15 +337,29 @@ class EnrollmentService
 
     public function approve(Enrollment $enrollment, User $approvedBy): Enrollment
     {
-        $wasHighDiscountPending = $enrollment->status === 'pending_super_admin_approval';
+        [$enrollment, $wasHighDiscountPending] = DB::transaction(function () use ($enrollment, $approvedBy): array {
+            $locked = Enrollment::query()
+                ->whereKey($enrollment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $this->repository->update($enrollment, [
-            'status'      => 'active',
-            'approved_by' => $approvedBy->id,
-            'approved_at' => now(),
-        ]);
+            if (in_array($locked->status, ['active', 'completed', 'rejected', 'cancelled'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => ['This enrollment cannot be approved in its current state.'],
+                ]);
+            }
 
-        $enrollment->refresh();
+            $wasHighDiscountPending = $locked->status === 'pending_super_admin_approval';
+
+            $this->repository->update($locked, [
+                'status'      => 'active',
+                'approved_by' => $approvedBy->id,
+                'approved_at' => now(),
+            ]);
+
+            return [$locked->fresh(), $wasHighDiscountPending];
+        });
+
         $this->enrollmentNotifications->afterApproved($enrollment->load(['child', 'therapist', 'service', 'branch']), $wasHighDiscountPending);
 
         return $enrollment;
@@ -306,19 +367,34 @@ class EnrollmentService
 
     public function reject(Enrollment $enrollment, User $rejectedBy, string $reason): Enrollment
     {
-        $wasHighDiscountPending = $enrollment->status === 'pending_super_admin_approval';
         $beforeSnapshot = EnrollmentNotificationSnapshot::fromEnrollment(
             $enrollment->load(['schedules']),
         );
 
-        $this->repository->update($enrollment, [
-            'status'           => 'rejected',
-            'rejected_by'      => $rejectedBy->id,
-            'rejected_at'      => now(),
-            'rejection_reason' => $reason,
-        ]);
+        [$enrollment, $wasHighDiscountPending] = DB::transaction(function () use ($enrollment, $rejectedBy, $reason): array {
+            $locked = Enrollment::query()
+                ->whereKey($enrollment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $enrollment->refresh();
+            if (in_array($locked->status, ['active', 'completed', 'rejected', 'cancelled'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => ['This enrollment cannot be rejected in its current state.'],
+                ]);
+            }
+
+            $wasHighDiscountPending = $locked->status === 'pending_super_admin_approval';
+
+            $this->repository->update($locked, [
+                'status'           => 'rejected',
+                'rejected_by'      => $rejectedBy->id,
+                'rejected_at'      => now(),
+                'rejection_reason' => $reason,
+            ]);
+
+            return [$locked->fresh(), $wasHighDiscountPending];
+        });
+
         $this->enrollmentNotifications->afterRejected(
             $enrollment->load(['child', 'therapist', 'service']),
             $reason,

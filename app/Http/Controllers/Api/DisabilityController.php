@@ -49,8 +49,10 @@ class DisabilityController extends Controller
         return response()->json(['message' => 'Present complaint updated.', 'data' => new DisabilityResource($updated)]);
     }
 
-    public function destroy(StoreDisabilityRequest $request, Disability $disability): JsonResponse
+    public function destroy(Request $request, Disability $disability): JsonResponse
     {
+        abort_if(! $request->user()->hasPermission('manage_disabilities'), 403);
+
         $this->service->delete($disability);
 
         return response()->json(['message' => 'Present complaint permanently deleted.']);

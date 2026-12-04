@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FinanceReportFilterRequest;
 use App\Services\ReportService;
+use App\Support\StaffBranchScope;
 use Illuminate\Http\JsonResponse;
 
 class ReportController extends Controller
@@ -15,7 +16,8 @@ class ReportController extends Controller
     {
         abort_if(! $request->user()->hasPermission('view_finance_reports'), 403);
 
-        $data = $this->service->getFinanceSummary($request->validated());
+        $filters = StaffBranchScope::paymentFiltersForStaff($request->user(), $request->validated());
+        $data = $this->service->getFinanceSummary($filters);
 
         return response()->json(['data' => $data]);
     }
@@ -24,7 +26,7 @@ class ReportController extends Controller
     {
         abort_if(! $request->user()->hasPermission('view_finance_reports'), 403);
 
-        $filters = $request->validated();
+        $filters = StaffBranchScope::paymentFiltersForStaff($request->user(), $request->validated());
         $perPage = (int) ($filters['per_page'] ?? 15);
         $data = $this->service->getStudentFeeRecords($filters, $perPage);
 

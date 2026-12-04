@@ -37,7 +37,7 @@ use App\Http\Controllers\Web\TherapistSessionController;
 use Illuminate\Support\Facades\Route;
 
 // Uploads served only to authenticated, authorized users (no public directory listing).
-Route::middleware(['auth:sanctum,web', 'active_user', 'reject_accounting_integration'])->get('/storage/{path}', [PublicStorageController::class, 'show'])
+Route::middleware(['auth:sanctum,web', 'active_user', 'approved_child', 'reject_accounting_integration'])->get('/storage/{path}', [PublicStorageController::class, 'show'])
     ->where('path', '.+')
     ->name('storage.public');
 
@@ -126,6 +126,8 @@ Route::middleware(['auth', 'active_user', 'reject_accounting_integration'])->gro
             ->name('ajax.therapists.available-slots')->whereNumber('therapist');
         Route::get('/ajax/therapists/{therapist}/occupied-slots', [AjaxTherapistController::class, 'occupiedSlots'])
             ->name('ajax.therapists.occupied-slots')->whereNumber('therapist');
+        Route::get('/ajax/therapists/{therapist}/makeup-slots', [AjaxTherapistController::class, 'makeupSlotsForDate'])
+            ->name('ajax.therapists.makeup-slots')->whereNumber('therapist');
         Route::get('/ajax/children/approved-search', [AjaxChildController::class, 'searchApproved'])
             ->name('ajax.children.approved-search');
     });
@@ -191,6 +193,10 @@ Route::middleware(['auth', 'active_user', 'reject_accounting_integration'])->gro
         Route::get('/{id}/edit', [EnrollmentController::class, 'edit'])->name('edit')->where('id', '[0-9]+');
         Route::put('/{id}', [EnrollmentController::class, 'update'])->name('update')->where('id', '[0-9]+');
         Route::delete('/{id}', [EnrollmentController::class, 'destroy'])->name('destroy')->where('id', '[0-9]+');
+        Route::get('/{enrollment}/schedule/occurrences/{schedule}/makeup', [EnrollmentController::class, 'createMakeup'])
+            ->name('schedule.makeup.create');
+        Route::post('/{enrollment}/schedule/occurrences/{schedule}/makeup', [EnrollmentController::class, 'storeMakeup'])
+            ->name('schedule.makeup.store');
     });
 
     Route::middleware('permission:approve_high_discount')->group(function () {

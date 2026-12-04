@@ -46,7 +46,8 @@ final class StaffBranchScope
             return;
         }
 
-        if ($staff->isAdmin() && $staff->branch_id) {
+        if ($staff->isAdmin()) {
+            abort_if(! $staff->branch_id, 403, 'Your admin account has no assigned branch.');
             $therapist->loadMissing('therapistProfile');
             abort_if(
                 (int) $therapist->therapistProfile?->branch_id !== (int) $staff->branch_id,
@@ -64,8 +65,9 @@ final class StaffBranchScope
             return;
         }
 
-        if ($locked = self::lockedBranchId($staff)) {
-            abort_if($branchId !== $locked, 403, 'This branch is outside your assignment.');
+        if ($staff->isAdmin()) {
+            abort_if(! $staff->branch_id, 403, 'Your admin account has no assigned branch.');
+            abort_if($branchId !== (int) $staff->branch_id, 403, 'This branch is outside your assignment.');
         }
     }
 
@@ -75,8 +77,8 @@ final class StaffBranchScope
             return;
         }
 
-        if ($staff->isAdmin() && $staff->branch_id) {
-            if ((int) $branchId !== (int) $staff->branch_id) {
+        if ($staff->isAdmin()) {
+            if (! $staff->branch_id || (int) $branchId !== (int) $staff->branch_id) {
                 throw ValidationException::withMessages([
                     'branch_id' => ['You can only assign records to your branch.'],
                 ]);
@@ -109,7 +111,8 @@ final class StaffBranchScope
             return;
         }
 
-        if ($staff->isAdmin() && $staff->branch_id) {
+        if ($staff->isAdmin()) {
+            abort_if(! $staff->branch_id, 403, 'Your admin account has no assigned branch.');
             $payment->loadMissing(['enrollment', 'child']);
             $branchId = (int) ($payment->enrollment?->branch_id ?? $payment->child?->branch_id ?? 0);
             abort_if(
@@ -158,6 +161,8 @@ final class StaffBranchScope
     {
         if ($locked = self::lockedBranchId($staff)) {
             $filters['branch_id'] = $locked;
+        } elseif ($staff->isAdmin() && ! $staff->isSuperAdmin()) {
+            $filters['branch_id'] = 0;
         }
 
         return $filters;
@@ -231,13 +236,25 @@ final class StaffBranchScope
         return $scoped->exists();
     }
 
+    public static function matchesAdminBranch(User $user, ?int $recordBranchId): bool
+    {
+        if (! $user->isAdmin() || $user->isSuperAdmin()) {
+            return true;
+        }
+
+        return $user->branch_id !== null
+            && $recordBranchId !== null
+            && (int) $user->branch_id === (int) $recordBranchId;
+    }
+
     private static function enforceRecordBranch(User $staff, int $recordBranchId, string $message): void
     {
         if ($staff->isSuperAdmin()) {
             return;
         }
 
-        if ($staff->isAdmin() && $staff->branch_id) {
+        if ($staff->isAdmin()) {
+            abort_if(! $staff->branch_id, 403, 'Your admin account has no assigned branch.');
             abort_if((int) $recordBranchId !== (int) $staff->branch_id, 403, $message);
         }
     }

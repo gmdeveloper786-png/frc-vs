@@ -22,6 +22,7 @@
             <hr class="child-show-divider">
             <table class="enrollment-detail-kv child-show-detail-kv">
                 <tr><td>GR Number</td><td class="fw-medium" style="font-family:monospace;letter-spacing:0.02em;">{{ $child->gr_number ?? '—' }}</td></tr>
+                <tr><td>NIC</td><td class="fw-medium" style="font-family:monospace;">{{ $child->nic ?? '—' }}</td></tr>
                 <tr><td>Branch</td><td class="fw-medium">{{ $child->branch?->displayLabel() ?? '—' }}</td></tr>
                 <tr><td>Father</td><td class="fw-medium">{{ $child->father_name ?? '—' }}</td></tr>
                 <tr><td>Email</td><td class="child-show-break-all">{{ $child->email ?? '—' }}</td></tr>

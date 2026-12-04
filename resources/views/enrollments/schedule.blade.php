@@ -141,7 +141,7 @@
                     <option value="all" {{ $statusFilter==='all' ? 'selected' : '' }}>All</option>
                     <option value="scheduled" {{ $statusFilter==='scheduled' ? 'selected' : '' }}>Scheduled</option>
                     <option value="completed" {{ $statusFilter==='completed' ? 'selected' : '' }}>Completed</option>
-                    <option value="cancelled" {{ $statusFilter==='cancelled' ? 'selected' : '' }}>Cancelled</option>
+                    <option value="cancelled" {{ $statusFilter==='cancelled' ? 'selected' : '' }}>Rescheduled</option>
                 </select>
             </div>
             {{-- <div class="col-6 col-lg">
@@ -203,7 +203,19 @@
                     <tbody>
                         @foreach($paginator as $row)
                             <tr>
-                                <td style="font-weight:600;color:var(--navy);white-space:nowrap;">{{ $row['session_date']->format('d M Y') }}</td>
+                                <td style="font-weight:600;color:var(--navy);white-space:nowrap;">
+                                    {{ $row['session_date']->format('d M Y') }}
+                                    @if(! empty($row['is_makeup']))
+                                        <span class="badge-status badge-approved ms-1" style="font-size:10px;padding:2px 6px;">Makeup</span>
+                                        @if(! empty($row['makeup_for_schedule_id']) && ! empty($row['makeup_for_date']))
+                                            <div style="font-size:11px;font-weight:500;margin-top:2px;">
+                                                <a href="{{ route('enrollments.schedule.show', ['enrollment' => $enrollment, 'schedule' => $row['makeup_for_schedule_id'], 'session_date' => $row['makeup_for_date']]) }}" style="color:var(--teal-dark);text-decoration:underline;">
+                                                    For: {{ \Carbon\Carbon::parse($row['makeup_for_date'])->format('d M Y') }} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:9px;"></i>
+                                                </a>
+                                            </div>
+                                        @endif
+                                    @endif
+                                </td>
                                 <td style="white-space:nowrap;">{{ $row['day_label'] }}</td>
                                 <td style="white-space:nowrap;">{{ $row['time_slot'] }}</td>
                                 <td style="white-space:nowrap;">{{ $row['branch_name'] }}</td>
@@ -211,11 +223,30 @@
                                 <td style="white-space:nowrap;">{{ $row['service_name'] }}</td>
                                 <td style="white-space:nowrap;">
                                     <span class="badge-status {{ $row['badge_class'] }}" style="font-size:11px;">{{ $row['status_label'] }}</span>
+                                    @if(! empty($row['makeup_schedule_id']) && ! empty($row['makeup_session_date']))
+                                        <div style="font-size:11px;margin-top:2px;">
+                                            <a href="{{ route('enrollments.schedule.show', ['enrollment' => $enrollment, 'schedule' => $row['makeup_schedule_id'], 'session_date' => $row['makeup_session_date']]) }}" style="color:var(--teal-dark);font-weight:600;text-decoration:underline;">
+                                                Makeup: {{ \Carbon\Carbon::parse($row['makeup_session_date'])->format('d M Y') }} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:9px;"></i>
+                                            </a>
+                                        </div>
+                                    @endif
                                 </td>
                                 <td style="white-space:nowrap;">
-                                    <a href="{{ route('enrollments.schedule.show', ['enrollment' => $enrollment, 'schedule' => $row['schedule_id'], 'session_date' => $row['date_iso']]) }}" class="btn-outline-teal d-inline-flex align-items-center gap-1" style="font-size:11px;padding:4px 10px;">
-                                        <i class="fa-solid fa-eye" style="font-size:10px;"></i> View details
-                                    </a>
+                                    <div class="d-inline-flex align-items-center gap-1">
+                                        <a href="{{ route('enrollments.schedule.show', ['enrollment' => $enrollment, 'schedule' => $row['schedule_id'], 'session_date' => $row['date_iso']]) }}" class="btn-outline-teal d-inline-flex align-items-center gap-1" style="font-size:11px;padding:4px 10px;">
+                                            <i class="fa-solid fa-eye" style="font-size:10px;"></i> View details
+                                        </a>
+                                        @if(
+                                            in_array($row['status'] ?? '', ['cancelled', 'no_show'], true)
+                                            && empty($row['makeup_schedule_id'])
+                                            && auth()->user()?->hasAnyRole(['super_admin', 'admin'])
+                                            && auth()->user()?->hasPermission('manage_enrollments')
+                                        )
+                                            <a href="{{ route('enrollments.schedule.makeup.create', ['enrollment' => $enrollment, 'schedule' => $row['schedule_id'], 'session_date' => $row['date_iso']]) }}" class="btn-teal d-inline-flex align-items-center gap-1" style="font-size:11px;padding:4px 10px;">
+                                                <i class="fa-solid fa-calendar-plus" style="font-size:10px;"></i> Schedule Makeup
+                                            </a>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach

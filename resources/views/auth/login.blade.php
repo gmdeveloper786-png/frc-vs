@@ -39,10 +39,10 @@
         <form method="POST" action="{{ route('login.post') }}" class="form-frc">
             @csrf
             <div class="mb-3">
-                <label for="email">Email Address</label>
-                <input type="email" id="email" name="email" value="{{ old('email') }}"
+                <label for="email">Email or NIC</label>
+                <input type="text" id="email" name="email" value="{{ old('email') }}"
                     class="form-control @error('email') is-invalid @enderror"
-                    placeholder="you@example.com" autocomplete="email" autofocus>
+                    placeholder="you@example.com or 42101-1234567-1" autocomplete="username" autofocus>
                 @error('email')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror

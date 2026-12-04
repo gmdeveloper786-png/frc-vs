@@ -5,6 +5,7 @@ namespace App\Repositories\Eloquent;
 use App\Models\Role;
 use App\Models\User;
 use App\Repositories\Interfaces\UserRepositoryInterface;
+use App\Support\PakistaniNic;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator as LengthAwarePaginatorConcrete;
@@ -19,6 +20,21 @@ class UserRepository implements UserRepositoryInterface
     public function findByEmail(string $email): ?User
     {
         return User::with('role')->where('email', $email)->first();
+    }
+
+    public function findByEmailOrNic(string $identifier): ?User
+    {
+        $identifier = trim($identifier);
+        if ($identifier === '') {
+            return null;
+        }
+
+        $nicNormalized = PakistaniNic::normalize($identifier);
+
+        return User::with('role')
+            ->where('email', $identifier)
+            ->orWhere('nic', $nicNormalized)
+            ->first();
     }
 
     public function create(array $data): User
@@ -49,6 +65,7 @@ class UserRepository implements UserRepositoryInterface
                 $like = frc_like_pattern((string) $filters['search']);
                 $q->where('full_name', 'like', $like)
                     ->orWhere('email', 'like', $like)
+                    ->orWhere('nic', 'like', $like)
                     ->orWhere('phone_number', 'like', $like)
                     ->orWhere('gr_number', 'like', $like);
             }))

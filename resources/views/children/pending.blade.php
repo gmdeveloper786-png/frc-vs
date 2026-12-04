@@ -99,6 +99,7 @@
                     <tr>
                         <th>GR No.</th>
                         <th>Child Name</th>
+                        <th>NIC</th>
                         <th>Branch</th>
                         <th>Father's Name</th>
                         <th>Email</th>
@@ -115,9 +116,10 @@
                             <td>
                                 <a href="{{ route('children.show', $child->id) }}" style="font-weight:600;color:var(--navy);">{{ $child->full_name }}</a>
                             </td>
+                            <td style="font-size:13px;font-family:monospace;white-space:nowrap;">{{ $child->nic ?? '—' }}</td>
                             <td>{{ $child->branch?->displayLabel() ?? '—' }}</td>
                             <td>{{ $child->father_name ?? '—' }}</td>
-                            <td style="font-size:13px;">{{ $child->email }}</td>
+                            <td style="font-size:13px;">{{ $child->email ?? '—' }}</td>
                             <td style="font-size:13px;">{{ $child->phone_number ?? '—' }}</td>
                             <td style="font-size:13px;">{{ $child->age ? $child->age.'y' : '—' }}</td>
                             <td style="font-size:13px;color:var(--text-muted);">{{ $child->created_at->diffForHumans() }}</td>

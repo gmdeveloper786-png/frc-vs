@@ -29,7 +29,7 @@ class PaymentController extends Controller
     {
         abort_if(! $request->user()->hasPermission('manage_payments'), 403);
 
-        $payments = $this->paymentService->getAll($request->only([
+        $filters = StaffBranchScope::paymentFiltersForStaff($request->user(), $request->only([
             'status',
             'verification_status',
             'enrollment_payment_status',
@@ -40,6 +40,8 @@ class PaymentController extends Controller
             'date_to',
             'branch_id',
         ]));
+
+        $payments = $this->paymentService->getAll($filters);
 
         return response()->json(['data' => PaymentResource::collection($payments)]);
     }
@@ -108,7 +110,7 @@ class PaymentController extends Controller
     {
         abort_if(! $request->user()->hasPermission('view_finance_reports'), 403);
 
-        $filters = $request->validated();
+        $filters = StaffBranchScope::paymentFiltersForStaff($request->user(), $request->validated());
         $perPage = (int) ($filters['per_page'] ?? 15);
         $records = app(\App\Services\ReportService::class)->getStudentFeeRecords($filters, $perPage);
 

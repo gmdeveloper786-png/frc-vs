@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Role;
 use App\Models\User;
+use App\Support\PakistaniNic;
 use App\Support\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -18,10 +19,16 @@ class UpdateChildRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
+        $payload = [
             'disability_ids'    => $this->input('disability_ids', []),
             'remove_documents'  => $this->input('remove_documents', []),
-        ]);
+        ];
+
+        if ($this->has('nic') && is_string($this->input('nic'))) {
+            $payload['nic'] = PakistaniNic::normalize($this->input('nic'));
+        }
+
+        $this->merge($payload);
     }
 
     public function rules(): array
@@ -31,7 +38,8 @@ class UpdateChildRequest extends FormRequest
         $rules = [
             'full_name'        => ['required', 'string', 'max:255'],
             'father_name'      => ['nullable', 'string', 'max:255'],
-            'email'            => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($id)],
+            'email'            => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($id)],
+            'nic'              => ['required', 'string', 'max:15', 'regex:' . PakistaniNic::REGEX, Rule::unique('users', 'nic')->ignore($id)],
             'password'         => ['nullable', 'string', 'confirmed', Password::defaults()],
             'age'              => ['nullable', 'integer', 'min:0', 'max:120'],
             'gender'           => ['nullable', 'in:male,female,other'],
@@ -54,6 +62,13 @@ class UpdateChildRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    public function messages(): array
+    {
+        return [
+            'nic.regex' => PakistaniNic::MESSAGE,
+        ];
     }
 
     public function withValidator($validator): void

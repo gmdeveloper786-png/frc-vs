@@ -6,6 +6,7 @@ namespace App\Policies;
 
 use App\Models\Assessment;
 use App\Models\User;
+use App\Support\StaffBranchScope;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class AssessmentPolicy
@@ -24,7 +25,7 @@ class AssessmentPolicy
     public function view(User $user, Assessment $assessment): bool
     {
         if ($user->hasPermission('manage_assessments')) {
-            return true;
+            return StaffBranchScope::matchesAdminBranch($user, $assessment->branch_id);
         }
 
         if ($user->isTherapist() && (int) $assessment->therapist_id === (int) $user->id) {
@@ -40,12 +41,14 @@ class AssessmentPolicy
 
     public function update(User $user, Assessment $assessment): bool
     {
-        return $user->hasPermission('manage_assessments');
+        return $user->hasPermission('manage_assessments')
+            && StaffBranchScope::matchesAdminBranch($user, $assessment->branch_id);
     }
 
     public function delete(User $user, Assessment $assessment): bool
     {
-        return $user->hasPermission('manage_assessments');
+        return $user->hasPermission('manage_assessments')
+            && StaffBranchScope::matchesAdminBranch($user, $assessment->branch_id);
     }
 
     public function complete(User $user, Assessment $assessment): bool

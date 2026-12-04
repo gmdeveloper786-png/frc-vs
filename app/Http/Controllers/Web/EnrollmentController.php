@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RejectEnrollmentRequest;
 use App\Http\Requests\StoreEnrollmentRequest;
+use App\Http\Requests\StoreMakeupSessionRequest;
 use App\Http\Requests\UpdateEnrollmentRequest;
 use App\Models\Enrollment;
+use App\Models\Role;
+use App\Services\MakeupSessionService;
 use App\Services\SettingService;
 use App\Support\CitySessionPricing;
 use App\Support\StaffBranchScope;
@@ -28,19 +31,20 @@ class EnrollmentController extends Controller
         private readonly UserRepositoryInterface $userRepository,
         private readonly ChildScheduleService $scheduleService,
         private readonly SessionOccurrenceDetailService $occurrenceDetailService,
+        private readonly MakeupSessionService $makeupService,
     ) {}
 
     public function index(Request $request): View
     {
-        $filters = $request->only([
-            'status',
-            'branch_id',
-            'service_id',
-            'child_id',
-            'payment_status',
-            'search',
-            'date_from',
-            'date_to',
+        $filters = $request->validate([
+            'status'         => ['nullable', 'string', 'max:50'],
+            'branch_id'      => ['nullable', 'integer', 'min:1'],
+            'service_id'     => ['nullable', 'integer', 'min:1'],
+            'child_id'       => ['nullable', 'integer', 'min:1'],
+            'payment_status' => ['nullable', 'string', 'max:30'],
+            'search'         => ['nullable', 'string', 'max:120'],
+            'date_from'      => ['nullable', 'date'],
+            'date_to'        => ['nullable', 'date'],
         ]);
         if ($lockedBranch = StaffBranchScope::lockedBranchId($request->user())) {
             $filters['branch_id'] = $lockedBranch;
@@ -196,6 +200,7 @@ class EnrollmentController extends Controller
     public function fullScheduleOccurrence(Request $request, Enrollment $enrollment, EnrollmentSchedule $schedule): View
     {
         $this->authorize('viewFullSchedule', $enrollment);
+        StaffBranchScope::enforceEnrollmentBranch($request->user(), $enrollment);
 
         abort_unless((int) $schedule->enrollment_id === (int) $enrollment->id, 404);
 
@@ -211,6 +216,66 @@ class EnrollmentController extends Controller
 
         $occurrenceDetail = $this->occurrenceDetailService->buildTherapistOccurrenceDetail($schedule, $sessionDate);
         return view('enrollments.schedule-show', compact('enrollment', 'detail', 'occurrenceDetail'));
+    }
+
+    public function createMakeup(Request $request, Enrollment $enrollment, EnrollmentSchedule $schedule): View|RedirectResponse
+    {
+        abort_unless(
+            $request->user()->hasAnyRole([Role::SUPER_ADMIN, Role::ADMIN]) && $request->user()->hasPermission('manage_enrollments'),
+            403,
+        );
+        StaffBranchScope::enforceEnrollmentBranch($request->user(), $enrollment);
+        abort_unless((int) $schedule->enrollment_id === (int) $enrollment->id, 404);
+
+        $sourceDate = trim((string) $request->query('session_date', ''));
+        abort_if($sourceDate === '', 404);
+
+        $detail = $this->scheduleService->getOccurrenceDetailForEnrollment($enrollment, $schedule->id, $sourceDate);
+        abort_if($detail === null, 404);
+
+        if (! in_array($detail['status'] ?? '', ['cancelled', 'no_show'], true)) {
+            return redirect()
+                ->route('enrollments.schedule', $enrollment)
+                ->with('error', 'Makeup sessions can only be scheduled for rescheduled or no-show sessions.');
+        }
+
+        if ($existing = $this->makeupService->existingMakeupFor($schedule->id, $sourceDate)) {
+            return redirect()
+                ->route('enrollments.schedule', $enrollment)
+                ->with('warning', 'A makeup session is already scheduled for ' . $existing->session_date?->format('d M Y') . '.');
+        }
+
+        $enrollment->loadMissing(['child', 'branch', 'service', 'therapist']);
+        $therapists = $this->makeupService->eligibleTherapistsForEnrollment($enrollment);
+        $occurrenceDetail = $this->occurrenceDetailService->buildTherapistOccurrenceDetail($schedule, $sourceDate);
+
+        return view('enrollments.makeup-create', compact(
+            'enrollment',
+            'schedule',
+            'sourceDate',
+            'detail',
+            'occurrenceDetail',
+            'therapists',
+        ));
+    }
+
+    public function storeMakeup(StoreMakeupSessionRequest $request, Enrollment $enrollment, EnrollmentSchedule $schedule): RedirectResponse
+    {
+        StaffBranchScope::enforceEnrollmentBranch($request->user(), $enrollment);
+        abort_unless((int) $schedule->enrollment_id === (int) $enrollment->id, 404);
+
+        $validated = $request->validated();
+        $makeup = $this->makeupService->scheduleMakeup(
+            $enrollment,
+            $schedule,
+            (string) $validated['source_date'],
+            $validated,
+            $request->user(),
+        );
+
+        return redirect()
+            ->route('enrollments.schedule', $enrollment)
+            ->with('success', 'Makeup session scheduled for ' . $makeup->session_date?->format('d M Y') . ' (' . $makeup->time_slot . ').');
     }
 
     public function approve(Request $request, int $id): RedirectResponse

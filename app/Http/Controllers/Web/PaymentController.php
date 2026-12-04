@@ -32,17 +32,19 @@ class PaymentController extends Controller
 
     public function index(Request $request): View
     {
-        $filters = StaffBranchScope::paymentFiltersForStaff($request->user(), $request->only([
-            'status',
-            'verification_status',
-            'enrollment_payment_status',
-            'child_id',
-            'payment_method',
-            'date_from',
-            'date_to',
-            'branch_id',
-            'search',
-        ]));
+        $validated = $request->validate([
+            'status'                    => ['nullable', 'string', 'max:50'],
+            'verification_status'       => ['nullable', 'string', 'max:50'],
+            'enrollment_payment_status' => ['nullable', 'string', 'max:30'],
+            'child_id'                  => ['nullable', 'integer', 'min:1'],
+            'payment_method'            => ['nullable', 'string', 'max:30'],
+            'date_from'                 => ['nullable', 'date'],
+            'date_to'                   => ['nullable', 'date'],
+            'branch_id'                 => ['nullable', 'integer', 'min:1'],
+            'search'                    => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $filters = StaffBranchScope::paymentFiltersForStaff($request->user(), $validated);
         $payments = $this->paymentService->getAll($filters);
         $branches = StaffBranchScope::publishedBranchesFor($request->user());
 

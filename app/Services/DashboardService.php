@@ -125,7 +125,7 @@ class DashboardService
             'total_branches'              => \App\Models\Branch::count(),
             'total_services'              => \App\Models\Service::count(),
             'total_assessments'           => \App\Models\Assessment::where('status', 'completed')->count(),
-            'total_enrollments'           => Enrollment::whereIn('status', ['active', 'completed'])->count(),
+            'total_enrollments'           => Enrollment::whereIn('status', ['approved', 'active', 'completed'])->count(),
             'pending_high_discount'       => Enrollment::where('status', 'pending_super_admin_approval')->count(),
             'pending_payment_verifications' => Payment::where('status', 'pending_verification')->count(),
         ];
@@ -148,7 +148,7 @@ class DashboardService
             'upcoming_assessments'          => $this->applyAssessmentBranchScope(\App\Models\Assessment::upcoming(), $branchScope)->count(),
             'cancelled_assessments'         => $this->applyAssessmentBranchScope(\App\Models\Assessment::query()->where('status', 'cancelled'), $branchScope)->count(),
             'total_therapists'              => $this->therapistsInBranchScope($branchScope)->count(),
-            'total_enrollments'             => $this->applyEnrollmentBranchScope(Enrollment::query()->whereIn('status', ['active', 'completed']), $branchScope)->count(),
+            'total_enrollments'             => $this->applyEnrollmentBranchScope(Enrollment::query()->whereIn('status', ['approved', 'active', 'completed']), $branchScope)->count(),
             'high_discount_requests'        => $this->applyEnrollmentBranchScope(Enrollment::query()->where('status', 'pending_super_admin_approval'), $branchScope)->count(),
             'pending_payment_verifications' => $this->applyPaymentBranchScope(Payment::query()->where('status', 'pending_verification'), $branchScope)->count(),
         ];

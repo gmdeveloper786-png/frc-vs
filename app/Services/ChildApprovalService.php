@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Mail\ChildApprovedMail;
 use App\Models\User;
 use App\Repositories\Interfaces\UserRepositoryInterface;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -30,24 +31,31 @@ class ChildApprovalService
             ]);
         }
 
-        if (in_array($child->status, ['approved', 'active'], true)) {
-            throw ValidationException::withMessages([
-                'status' => ['This child account is already approved.'],
+        [$child, $previousStatus] = DB::transaction(function () use ($child, $approvedBy): array {
+            $lockedChild = User::query()
+                ->whereKey($child->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (in_array($lockedChild->status, ['approved', 'active'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => ['This child account is already approved.'],
+                ]);
+            }
+
+            $previousStatus = $lockedChild->status;
+
+            $this->userRepository->update($lockedChild, [
+                'status'           => 'approved',
+                'approved_by'      => $approvedBy->id,
+                'approved_at'      => now(),
+                'rejected_by'      => null,
+                'rejected_at'      => null,
+                'rejection_reason' => null,
             ]);
-        }
 
-        $previousStatus = $child->status;
-
-        $this->userRepository->update($child, [
-            'status'             => 'approved',
-            'approved_by'        => $approvedBy->id,
-            'approved_at'        => now(),
-            'rejected_by'        => null,
-            'rejected_at'        => null,
-            'rejection_reason'   => null,
-        ]);
-
-        $child->refresh();
+            return [$lockedChild->fresh(), $previousStatus];
+        });
 
         $this->notificationService->notifyChildApproved($child);
 

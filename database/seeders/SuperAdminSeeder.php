@@ -13,13 +13,12 @@ class SuperAdminSeeder extends Seeder
     {
         $superAdminRole = Role::where('name', 'super_admin')->firstOrFail();
 
-        User::updateOrCreate(
-            ['email' => 'superadmin@gmail.com'],
+        User::firstOrCreate(
+            ['email' => env('SUPER_ADMIN_EMAIL', 'superadmin@gmail.com')],
             [
                 'full_name'   => 'Super Admin',
                 'father_name' => null,
-                'email'       => 'superadmin@gmail.com',
-                'password'    => Hash::make('a12345678'),
+                'password'    => Hash::make((string) env('SUPER_ADMIN_PASSWORD', 'a12345678')),
                 'role_id'     => $superAdminRole->id,
                 'status'      => 'active',
             ]

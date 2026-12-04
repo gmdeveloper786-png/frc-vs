@@ -38,7 +38,56 @@
             </dd>
 
             <dt class="col-sm-4 text-muted mb-2">Status</dt>
-            <dd class="col-sm-8 mb-2">{{ $occurrenceDetail['status_label'] ?? '—' }}</dd>
+            <dd class="col-sm-8 mb-2">
+                {{ $occurrenceDetail['status_label'] ?? '—' }}
+                @if(! empty($occurrenceDetail['is_makeup']))
+                    <span class="badge-status badge-approved ms-1" style="font-size:11px;">Makeup Session</span>
+                @endif
+            </dd>
+
+            @if(! empty($occurrenceDetail['is_makeup']) && ! empty($occurrenceDetail['makeup_for_date']))
+                <dt class="col-sm-4 text-muted mb-2">Makeup for missed session</dt>
+                <dd class="col-sm-8 mb-2">
+                    @if(! empty($occurrenceDetail['makeup_for_schedule_id']) && (int) ($occurrenceDetail['makeup_for_therapist_id'] ?? 0) === (int) auth()->id())
+                        <a href="{{ route('therapist.sessions.show', ['schedule' => $occurrenceDetail['makeup_for_schedule_id'], 'session_date' => $occurrenceDetail['makeup_for_date']]) }}" class="fw-semibold" style="color:var(--teal-dark);text-decoration:underline;">
+                            {{ \Carbon\Carbon::parse($occurrenceDetail['makeup_for_date'])->format('l, d M Y') }}
+                            <i class="fa-solid fa-arrow-up-right-from-square ms-1" style="font-size:11px;"></i>
+                        </a>
+                    @else
+                        {{ \Carbon\Carbon::parse($occurrenceDetail['makeup_for_date'])->format('l, d M Y') }}
+                    @endif
+                </dd>
+            @endif
+
+            @if(! empty($occurrenceDetail['makeup_session_date']))
+                <dt class="col-sm-4 text-muted mb-2">Makeup scheduled</dt>
+                <dd class="col-sm-8 mb-2 fw-semibold">
+                    @if(! empty($occurrenceDetail['makeup_schedule_id']) && (int) ($occurrenceDetail['makeup_therapist_id'] ?? 0) === (int) auth()->id())
+                        <a href="{{ route('therapist.sessions.show', ['schedule' => $occurrenceDetail['makeup_schedule_id'], 'session_date' => $occurrenceDetail['makeup_session_date']]) }}" style="color:var(--teal-dark);text-decoration:underline;">
+                            {{ \Carbon\Carbon::parse($occurrenceDetail['makeup_session_date'])->format('l, d M Y') }}
+                            @if(! empty($occurrenceDetail['makeup_time_slot']))
+                                ({{ $occurrenceDetail['makeup_time_slot'] }})
+                            @endif
+                            <i class="fa-solid fa-arrow-up-right-from-square ms-1" style="font-size:11px;"></i>
+                        </a>
+                    @else
+                        <span style="color:var(--teal-dark);">
+                            {{ \Carbon\Carbon::parse($occurrenceDetail['makeup_session_date'])->format('l, d M Y') }}
+                            @if(! empty($occurrenceDetail['makeup_time_slot']))
+                                ({{ $occurrenceDetail['makeup_time_slot'] }})
+                            @endif
+                            @if(! empty($occurrenceDetail['makeup_therapist_name']))
+                                — {{ $occurrenceDetail['makeup_therapist_name'] }}
+                            @endif
+                        </span>
+                    @endif
+                </dd>
+            @endif
+
+            @if(! empty($occurrenceDetail['session_notes']))
+                <dt class="col-sm-4 text-muted mb-2">Notes / instructions</dt>
+                <dd class="col-sm-8 mb-2" style="white-space:pre-wrap;">{{ $occurrenceDetail['session_notes'] }}</dd>
+            @endif
         </dl>
 
         <hr class="my-4" style="opacity:.15;">
@@ -66,7 +115,7 @@
                     —
                 @endif
             </dd>
-            <dt class="col-sm-4 text-muted mb-2">Cancelled</dt>
+            <dt class="col-sm-4 text-muted mb-2">Rescheduled</dt>
             <dd class="col-sm-8 mb-2">
                 @if(! empty($occurrenceDetail['cancelled_at']))
                     {{ \Illuminate\Support\Carbon::parse($occurrenceDetail['cancelled_at'])->timezone(config('app.timezone'))->format('d M Y, H:i') }}
@@ -77,7 +126,7 @@
                     —
                 @endif
             </dd>
-            <dt class="col-sm-4 text-muted mb-2">Cancellation reason</dt>
+            <dt class="col-sm-4 text-muted mb-2">Reschedule reason</dt>
             <dd class="col-sm-8 mb-2" style="white-space:pre-wrap;">{{ ! empty($occurrenceDetail['cancellation_reason']) ? $occurrenceDetail['cancellation_reason'] : '—' }}</dd>
         </dl>
 

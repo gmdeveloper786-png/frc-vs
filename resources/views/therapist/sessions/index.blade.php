@@ -108,7 +108,7 @@
         'all' => 'All statuses',
         'scheduled' => 'Scheduled',
         'completed' => 'Completed',
-        'cancelled' => 'Cancelled',
+        'cancelled' => 'Rescheduled',
     ];
 @endphp
 
@@ -245,7 +245,23 @@
                                 : null;
                         @endphp
                         <tr>
-                            <td style="font-weight:600;color:var(--navy); white-space:nowrap;">{{ $row['effective_date']->format('d M Y') }}</td>
+                            <td style="font-weight:600;color:var(--navy); white-space:nowrap;">
+                                {{ $row['effective_date']->format('d M Y') }}
+                                @if(! empty($sch->is_makeup))
+                                    <span class="badge-status badge-approved ms-1" style="font-size:10px;padding:2px 6px;">Makeup</span>
+                                    @if(! empty($row['makeup_for_date']))
+                                        <div style="font-size:11px;font-weight:500;margin-top:2px;">
+                                            @if(! empty($row['makeup_for_owned_by_therapist']) && ! empty($row['makeup_for_schedule_id']))
+                                                <a href="{{ route('therapist.sessions.show', ['schedule' => $row['makeup_for_schedule_id'], 'session_date' => $row['makeup_for_date']]) }}" style="color:var(--teal-dark);text-decoration:underline;">
+                                                    For: {{ \Carbon\Carbon::parse($row['makeup_for_date'])->format('d M Y') }} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:9px;"></i>
+                                                </a>
+                                            @else
+                                                <span style="color:var(--teal-dark);">For: {{ \Carbon\Carbon::parse($row['makeup_for_date'])->format('d M Y') }}</span>
+                                            @endif
+                                        </div>
+                                    @endif
+                                @endif
+                            </td>
                             <td class="small text-muted white-space:nowrap;">{{ $row['effective_date']->format('l') }}</td>
                             <td style="white-space:nowrap;">{{ $row['time_slot'] }}</td>
                             <td class="therapist-sessions-child-cell">
@@ -288,7 +304,25 @@
                             </td>
                             <td class="small" style="white-space:nowrap;">{{ $row['service_name'] }}</td>
                             <td class="small" style="white-space:nowrap;">{{ $row['branch_name'] }}</td>
-                            <td style="white-space:nowrap;"><span class="badge-status {{ $badge }}" style="font-size:11px;">{{ ucfirst(str_replace('_', ' ', $occStatus)) }}</span></td>
+                            <td style="white-space:nowrap;">
+                                <span class="badge-status {{ $badge }}" style="font-size:11px;">{{ $occStatus === 'cancelled' ? 'Rescheduled' : ucfirst(str_replace('_', ' ', $occStatus)) }}</span>
+                                @if(! empty($row['makeup_session_date']))
+                                    <div style="font-size:11px;margin-top:2px;">
+                                        @if(! empty($row['makeup_owned_by_therapist']) && ! empty($row['makeup_schedule_id']))
+                                            <a href="{{ route('therapist.sessions.show', ['schedule' => $row['makeup_schedule_id'], 'session_date' => $row['makeup_session_date']]) }}" style="color:var(--teal-dark);font-weight:600;text-decoration:underline;">
+                                                Makeup: {{ \Carbon\Carbon::parse($row['makeup_session_date'])->format('d M Y') }} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:9px;"></i>
+                                            </a>
+                                        @else
+                                            <span style="color:var(--teal-dark);font-weight:600;">
+                                                Makeup: {{ \Carbon\Carbon::parse($row['makeup_session_date'])->format('d M Y') }}
+                                                @if(! empty($row['makeup_therapist_name']))
+                                                    ({{ $row['makeup_therapist_name'] }})
+                                                @endif
+                                            </span>
+                                        @endif
+                                    </div>
+                                @endif
+                            </td>
                             <td class="text-end align-middle pe-3">
                                 <div class="dropdown d-inline-block">
                                     <button
@@ -342,7 +376,7 @@
                                                         data-cancel-url="{{ route('therapist.sessions.group-cancel', $sch) }}"
                                                         data-session-date="{{ $dateIso }}"
                                                         data-is-group="1">
-                                                        <i class="fa-solid fa-ban"></i><span>Cancel</span>
+                                                        <i class="fa-solid fa-calendar-day"></i><span>Reschedule</span>
                                                     </button>
                                                 </li>
                                             @endif
@@ -386,7 +420,7 @@
                                                     data-cancel-url="{{ route('therapist.sessions.cancel', $sch) }}"
                                                     data-session-date="{{ $dateIso }}"
                                                     data-is-group="0">
-                                                    <i class="fa-solid fa-ban"></i><span>Cancel</span>
+                                                    <i class="fa-solid fa-calendar-day"></i><span>Reschedule</span>
                                                 </button>
                                             </li>
                                         @endif
@@ -435,20 +469,20 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="border-radius:14px;border:1px solid var(--border-soft);overflow:hidden;">
             <div class="modal-header" style="background:#fde8e8;border-bottom:1px solid var(--border-soft);">
-                <h5 class="modal-title" id="frcTherapistCancelLabel" style="font-family:'Poppins',sans-serif;font-weight:600;color:var(--danger);font-size:17px;">Cancel session</h5>
+                <h5 class="modal-title" id="frcTherapistCancelLabel" style="font-family:'Poppins',sans-serif;font-weight:600;color:var(--danger);font-size:17px;">Reschedule session</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="post" action="">
                 @csrf
                 <input type="hidden" name="session_date" value="" autocomplete="off">
                 <div class="modal-body">
-                    <p class="small text-muted mb-2" id="frcTherapistCancelModalIntro">A cancellation reason is required.</p>
-                    <label class="form-label small fw-semibold" style="color:var(--navy);">Cancellation reason <span class="text-danger">*</span></label>
-                    <textarea name="cancellation_reason" class="form-control" rows="4" required minlength="1" maxlength="5000" placeholder="Explain why this session is being cancelled…"></textarea>
+                    <p class="small text-muted mb-2" id="frcTherapistCancelModalIntro">A reschedule reason is required.</p>
+                    <label class="form-label small fw-semibold" style="color:var(--navy);">Reschedule reason <span class="text-danger">*</span></label>
+                    <textarea name="cancellation_reason" class="form-control" rows="4" required minlength="1" maxlength="5000" placeholder="Explain why this session needs to be rescheduled…"></textarea>
                 </div>
                 <div class="modal-footer" style="border-top:1px solid var(--border-soft);gap:8px;">
                     <button type="button" class="btn-outline-teal" data-bs-dismiss="modal" style="border-radius:10px;">Close</button>
-                    <button type="submit" class="btn-teal" style="border-radius:10px;background:var(--danger);border-color:var(--danger);">Confirm cancel</button>
+                    <button type="submit" class="btn-teal" style="border-radius:10px;background:var(--danger);border-color:var(--danger);">Confirm reschedule</button>
                 </div>
             </form>
         </div>
@@ -558,8 +592,8 @@
             var intro = document.getElementById('frcTherapistCancelModalIntro');
             if (intro) {
                 intro.textContent = isGroup
-                    ? 'This cancels the session for every child in this group slot. A cancellation reason is required.'
-                    : 'A cancellation reason is required.';
+                    ? 'This marks the session for rescheduling for every child in this group slot. A reschedule reason is required.'
+                    : 'A reschedule reason is required.';
             }
         });
     }

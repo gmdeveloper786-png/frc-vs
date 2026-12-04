@@ -62,7 +62,7 @@
                         —
                         @endif
                     </dd>
-                    <dt class="col-sm-4 text-muted mb-2">Cancelled</dt>
+                    <dt class="col-sm-4 text-muted mb-2">Rescheduled</dt>
                     <dd class="col-sm-8 mb-2">
                         @if(! empty($first['cancelled_at']))
                         {{ \Illuminate\Support\Carbon::parse($first['cancelled_at'])->timezone(config('app.timezone'))->format('d M Y,
@@ -74,7 +74,7 @@
                         —
                         @endif
                     </dd>
-                    <dt class="col-sm-4 text-muted mb-2">Cancellation reason</dt>
+                    <dt class="col-sm-4 text-muted mb-2">Reschedule reason</dt>
                     <dd class="col-sm-8 mb-2" style="white-space:pre-wrap;">{{ ! empty($first['cancellation_reason']) ?
                         $first['cancellation_reason'] : '—' }}</dd>
                 </dl>
@@ -141,20 +141,20 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="border-radius:14px;border:1px solid var(--border-soft);overflow:hidden;">
             <div class="modal-header" style="background:#fde8e8;border-bottom:1px solid var(--border-soft);">
-                <h5 class="modal-title" id="frcGroupCancelLabel" style="font-family:'Poppins',sans-serif;font-weight:600;color:var(--danger);font-size:17px;">Cancel group session</h5>
+                <h5 class="modal-title" id="frcGroupCancelLabel" style="font-family:'Poppins',sans-serif;font-weight:600;color:var(--danger);font-size:17px;">Reschedule group session</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="post" action="{{ route('therapist.sessions.group-cancel', $anchorSchedule) }}">
                 @csrf
                 <input type="hidden" name="session_date" value="{{ $sessionDate }}">
                 <div class="modal-body">
-                    <p class="small text-muted mb-2">This cancels the session for <strong>all {{ count($memberRows) }} children</strong> in this slot.</p>
-                    <label class="form-label small fw-semibold" style="color:var(--navy);">Cancellation reason <span class="text-danger">*</span></label>
-                    <textarea name="cancellation_reason" class="form-control" rows="4" required minlength="1" maxlength="5000" placeholder="Explain why this group session is being cancelled…"></textarea>
+                    <p class="small text-muted mb-2">This marks the session for rescheduling for <strong>all {{ count($memberRows) }} children</strong> in this slot.</p>
+                    <label class="form-label small fw-semibold" style="color:var(--navy);">Reschedule reason <span class="text-danger">*</span></label>
+                    <textarea name="cancellation_reason" class="form-control" rows="4" required minlength="1" maxlength="5000" placeholder="Explain why this group session needs to be rescheduled…"></textarea>
                 </div>
                 <div class="modal-footer" style="border-top:1px solid var(--border-soft);gap:8px;">
                     <button type="button" class="btn-outline-teal" data-bs-dismiss="modal" style="border-radius:10px;">Close</button>
-                    <button type="submit" class="btn-teal" style="border-radius:10px;background:var(--danger);border-color:var(--danger);">Confirm cancel</button>
+                    <button type="submit" class="btn-teal" style="border-radius:10px;background:var(--danger);border-color:var(--danger);">Confirm reschedule</button>
                 </div>
             </form>
         </div>

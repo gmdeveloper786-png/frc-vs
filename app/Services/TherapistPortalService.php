@@ -276,7 +276,12 @@ class TherapistPortalService
                 }
 
                 $slot = $slotsById[$scheduleId];
-                $out->push($this->expandSessionRow($slot, $sessionDate));
+                $expanded = $this->expandSessionRow($slot, $sessionDate, $row);
+                $expanded['makeup_for_owned_by_therapist'] = ! empty($row['makeup_for_schedule_id'])
+                    && isset($slotsById[(int) $row['makeup_for_schedule_id']]);
+                $expanded['makeup_owned_by_therapist'] = ! empty($row['makeup_schedule_id'])
+                    && isset($slotsById[(int) $row['makeup_schedule_id']]);
+                $out->push($expanded);
             }
         }
 
@@ -374,16 +379,22 @@ class TherapistPortalService
         ]);
     }
 
-    private function expandSessionRow(EnrollmentSchedule $slot, Carbon $effectiveDate): array
+    private function expandSessionRow(EnrollmentSchedule $slot, Carbon $effectiveDate, array $sourceRow = []): array
     {
         return [
-            'schedule'       => $slot,
-            'effective_date' => $effectiveDate->copy()->startOfDay(),
-            'status'         => $slot->status,
-            'time_slot'      => $slot->time_slot,
-            'child_name'     => $slot->enrollment?->child?->full_name ?? '—',
-            'service_name'   => $slot->enrollment?->service?->name ?? '—',
-            'branch_name'    => $slot->branch?->name ?? $slot->enrollment?->branch?->name ?? '—',
+            'schedule'               => $slot,
+            'effective_date'         => $effectiveDate->copy()->startOfDay(),
+            'status'                 => $slot->status,
+            'time_slot'              => $slot->time_slot,
+            'child_name'             => $slot->enrollment?->child?->full_name ?? '—',
+            'service_name'           => $slot->enrollment?->service?->name ?? '—',
+            'branch_name'            => $slot->branch?->name ?? $slot->enrollment?->branch?->name ?? '—',
+            'is_makeup'              => (bool) ($sourceRow['is_makeup'] ?? $slot->is_makeup),
+            'makeup_for_schedule_id' => $sourceRow['makeup_for_schedule_id'] ?? $slot->makeup_for_schedule_id,
+            'makeup_for_date'        => $sourceRow['makeup_for_date'] ?? $slot->makeup_for_date?->toDateString(),
+            'makeup_schedule_id'     => $sourceRow['makeup_schedule_id'] ?? null,
+            'makeup_session_date'    => $sourceRow['makeup_session_date'] ?? null,
+            'makeup_therapist_name'  => $sourceRow['makeup_therapist_name'] ?? null,
         ];
     }
 
@@ -588,7 +599,7 @@ class TherapistPortalService
                 $occStatus  = (string) ($member['status'] ?? $sch->status);
                 $rawStatus = $this->occurrenceState->rawEffectiveStatus($sch, $sessionDay);
                 $member['can_complete_session_now'] = $this->occurrenceState->canCompleteStatus($rawStatus)
-                    && ($rawStatus === 'in_progress' || SessionTimeSlotParser::isSessionDayToday($sessionDay));
+                    && SessionTimeSlotParser::isSessionDayToday($sessionDay);
                 $member['session_action_window_passed'] = $rawStatus === 'scheduled'
                     && SessionTimeSlotParser::isSessionDayPast($sessionDay);
 
@@ -858,7 +869,12 @@ class TherapistPortalService
                 }
 
                 $slot = $slotsById[$scheduleId];
-                $out->push($this->expandSessionRow($slot, $sessionDate));
+                $expanded = $this->expandSessionRow($slot, $sessionDate, $row);
+                $expanded['makeup_for_owned_by_therapist'] = ! empty($row['makeup_for_schedule_id'])
+                    && isset($slotsById[(int) $row['makeup_for_schedule_id']]);
+                $expanded['makeup_owned_by_therapist'] = ! empty($row['makeup_schedule_id'])
+                    && isset($slotsById[(int) $row['makeup_schedule_id']]);
+                $out->push($expanded);
             }
         }
 

@@ -40,26 +40,33 @@ class TherapistSessionService
         string $sessionDateIso,
         ?array $progressNoteData = null,
     ): int {
-        $sessionDay = Carbon::parse($sessionDateIso)->startOfDay();
-        $schedules  = $this->portal->groupSchedulesMatchingAnchorSlot($anchor);
+        return DB::transaction(function () use ($therapist, $anchor, $sessionDateIso, $progressNoteData): int {
+            $sessionDay = Carbon::parse($sessionDateIso)->startOfDay();
+            $schedules  = $this->portal->groupSchedulesMatchingAnchorSlot($anchor);
 
-        foreach ($schedules as $schedule) {
-            if (! $this->occurrenceState->canCompleteStatus(
-                $this->occurrenceState->rawEffectiveStatus($schedule, $sessionDay),
-            )) {
-                throw ValidationException::withMessages([
-                    'session_date' => ['Every child in this group must be “scheduled” to complete together.'],
-                ]);
+            foreach ($schedules as $schedule) {
+                $lockedSchedule = EnrollmentSchedule::query()
+                    ->whereKey($schedule->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (! $this->occurrenceState->canCompleteStatus(
+                    $this->occurrenceState->rawEffectiveStatus($lockedSchedule, $sessionDay),
+                )) {
+                    throw ValidationException::withMessages([
+                        'session_date' => ['Every child in this group must be “scheduled” to complete together.'],
+                    ]);
+                }
             }
-        }
 
-        $count = 0;
-        foreach ($schedules as $schedule) {
-            $this->completeSession($therapist, $schedule, $sessionDateIso, $progressNoteData);
-            $count++;
-        }
+            $count = 0;
+            foreach ($schedules as $schedule) {
+                $this->completeSession($therapist, $schedule, $sessionDateIso, $progressNoteData);
+                $count++;
+            }
 
-        return $count;
+            return $count;
+        });
     }
 
     /**
@@ -67,25 +74,32 @@ class TherapistSessionService
      */
     public function cancelGroupSessions(User $therapist, EnrollmentSchedule $anchor, string $sessionDateIso, string $cancellationReason): int
     {
-        $sessionDay = Carbon::parse($sessionDateIso)->startOfDay();
-        $schedules  = $this->portal->groupSchedulesMatchingAnchorSlot($anchor);
+        return DB::transaction(function () use ($therapist, $anchor, $sessionDateIso, $cancellationReason): int {
+            $sessionDay = Carbon::parse($sessionDateIso)->startOfDay();
+            $schedules  = $this->portal->groupSchedulesMatchingAnchorSlot($anchor);
 
-        foreach ($schedules as $schedule) {
-            $st = $this->occurrenceState->rawEffectiveStatus($schedule, $sessionDay);
-            if (! $this->occurrenceState->canCompleteStatus($st)) {
-                throw ValidationException::withMessages([
-                    'session_date' => ['One or more children in this group are not in a state that can be cancelled together.'],
-                ]);
+            foreach ($schedules as $schedule) {
+                $lockedSchedule = EnrollmentSchedule::query()
+                    ->whereKey($schedule->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $st = $this->occurrenceState->rawEffectiveStatus($lockedSchedule, $sessionDay);
+                if (! $this->occurrenceState->canCompleteStatus($st)) {
+                    throw ValidationException::withMessages([
+                        'session_date' => ['One or more children in this group are not in a state that can be rescheduled together.'],
+                    ]);
+                }
             }
-        }
 
-        $count = 0;
-        foreach ($schedules as $schedule) {
-            $this->cancelSession($therapist, $schedule, $sessionDateIso, $cancellationReason);
-            $count++;
-        }
+            $count = 0;
+            foreach ($schedules as $schedule) {
+                $this->cancelSession($therapist, $schedule, $sessionDateIso, $cancellationReason);
+                $count++;
+            }
 
-        return $count;
+            return $count;
+        });
     }
 
     /**
@@ -107,43 +121,48 @@ class TherapistSessionService
             ]);
         }
 
-        $currentStatus = $this->occurrenceState->rawEffectiveStatus($schedule, $sessionDay);
-        abort_unless(
-            $this->occurrenceState->canCompleteStatus($currentStatus),
-            403,
-            'Only scheduled sessions can be completed.',
-        );
-
         $completionNote = $progressNoteData !== null
             ? trim((string) ($progressNoteData['daily_progress'] ?? ''))
             : null;
         $completionNote = $completionNote !== '' ? $completionNote : null;
 
-        if ($this->occurrenceState->isRecurringTemplate($schedule)) {
-            DB::transaction(function () use ($schedule, $therapist, $sessionDay, $completionNote, $progressNoteData): void {
-                $this->occurrenceState->completeOccurrence($therapist, $schedule, $sessionDay, $completionNote);
+        DB::transaction(function () use ($schedule, $therapist, $sessionDay, $completionNote, $progressNoteData): void {
+            $lockedSchedule = EnrollmentSchedule::query()
+                ->whereKey($schedule->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $currentStatus = $this->occurrenceState->rawEffectiveStatus($lockedSchedule, $sessionDay);
+            abort_unless(
+                $this->occurrenceState->canCompleteStatus($currentStatus),
+                403,
+                'Only scheduled sessions can be completed.',
+            );
+
+            if ($this->occurrenceState->isRecurringTemplate($lockedSchedule)) {
+                $this->occurrenceState->completeOccurrence($therapist, $lockedSchedule, $sessionDay, $completionNote);
                 if ($progressNoteData !== null) {
-                    $this->progressNotes->saveForOccurrence($therapist, $schedule, $sessionDay, $progressNoteData);
+                    $this->progressNotes->saveForOccurrence($therapist, $lockedSchedule, $sessionDay, $progressNoteData);
                 }
-            });
-        } else {
-            DB::transaction(function () use ($schedule, $therapist, $sessionDay, $completionNote, $progressNoteData): void {
-                $schedule->update([
+            } else {
+                $lockedSchedule->update([
                     'status'          => 'completed',
                     'completed_at'    => now(),
                     'completed_by'    => $therapist->id,
                     'completion_note' => $completionNote,
                 ]);
                 if ($progressNoteData !== null) {
-                    $this->progressNotes->saveForOccurrence($therapist, $schedule, $sessionDay, $progressNoteData);
+                    $this->progressNotes->saveForOccurrence($therapist, $lockedSchedule, $sessionDay, $progressNoteData);
                 }
-            });
-        }
+            }
+        });
 
-        $schedule->loadMissing('enrollment.child');
-        if ($schedule->enrollment?->child) {
-            $this->notificationService->notifySessionCompleted($schedule, $schedule->enrollment->child);
-        }
+        DB::afterCommit(function () use ($schedule): void {
+            $fresh = $schedule->fresh(['enrollment.child', 'startedBy', 'completedBy', 'cancelledBy']);
+            if ($fresh && $fresh->enrollment?->child) {
+                $this->notificationService->notifySessionCompleted($fresh, $fresh->enrollment->child);
+            }
+        });
 
         return $schedule->fresh(['startedBy', 'completedBy', 'cancelledBy']);
     }
@@ -164,41 +183,46 @@ class TherapistSessionService
             ]);
         }
 
-        $currentStatus = $this->occurrenceState->rawEffectiveStatus($schedule, $sessionDay);
-        abort_unless(
-            $this->occurrenceState->canCompleteStatus($currentStatus),
-            403,
-            'Only scheduled sessions can be cancelled.',
-        );
+        DB::transaction(function () use ($schedule, $therapist, $sessionDay, $cancellationReason): void {
+            $lockedSchedule = EnrollmentSchedule::query()
+                ->whereKey($schedule->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($this->occurrenceState->isRecurringTemplate($schedule)) {
-            DB::transaction(function () use ($schedule, $therapist, $sessionDay, $cancellationReason): void {
-                $this->occurrenceState->cancelOccurrence($therapist, $schedule, $sessionDay, $cancellationReason);
-                $this->resetRecurringTemplateLifecycleFields($schedule);
-            });
-        } else {
-            if ($schedule->session_date !== null) {
-                abort_unless(
-                    Carbon::parse($schedule->session_date)->startOfDay()->isSameDay($sessionDay),
-                    403,
-                    'This session date does not match this appointment.',
-                );
-            }
+            $currentStatus = $this->occurrenceState->rawEffectiveStatus($lockedSchedule, $sessionDay);
+            abort_unless(
+                $this->occurrenceState->canCompleteStatus($currentStatus),
+                403,
+                'Only scheduled sessions can be rescheduled.',
+            );
 
-            DB::transaction(function () use ($schedule, $therapist, $cancellationReason): void {
-                $schedule->update([
+            if ($this->occurrenceState->isRecurringTemplate($lockedSchedule)) {
+                $this->occurrenceState->cancelOccurrence($therapist, $lockedSchedule, $sessionDay, $cancellationReason);
+                $this->resetRecurringTemplateLifecycleFields($lockedSchedule);
+            } else {
+                if ($lockedSchedule->session_date !== null) {
+                    abort_unless(
+                        Carbon::parse($lockedSchedule->session_date)->startOfDay()->isSameDay($sessionDay),
+                        403,
+                        'This session date does not match this appointment.',
+                    );
+                }
+
+                $lockedSchedule->update([
                     'status'              => 'cancelled',
                     'cancelled_at'        => now(),
                     'cancelled_by'        => $therapist->id,
                     'cancellation_reason' => $cancellationReason,
                 ]);
-            });
-        }
+            }
+        });
 
-        $schedule->loadMissing('enrollment.child');
-        if ($schedule->enrollment?->child) {
-            $this->notificationService->notifySessionCancelled($schedule, $schedule->enrollment->child);
-        }
+        DB::afterCommit(function () use ($schedule): void {
+            $fresh = $schedule->fresh(['enrollment.child', 'startedBy', 'completedBy', 'cancelledBy']);
+            if ($fresh && $fresh->enrollment?->child) {
+                $this->notificationService->notifySessionCancelled($fresh, $fresh->enrollment->child);
+            }
+        });
 
         return $schedule->fresh(['startedBy', 'completedBy', 'cancelledBy']);
     }

@@ -33,4 +33,11 @@ interface EnrollmentRepositoryInterface
     public function therapistSlotOccupied(int $therapistId, string $day, string $timeSlot, ?int $excludeEnrollmentId = null): bool;
 
     public function childSlotOccupied(int $childId, string $day, string $timeSlot, ?int $excludeEnrollmentId = null): bool;
+
+    public function therapistSlotOccupiedOnDate(int $therapistId, string $dateIso, string $timeSlot): bool;
+
+    public function childSlotOccupiedOnDate(int $childId, string $dateIso, string $timeSlot): bool;
+
+    /** @return list<string> */
+    public function occupiedTimeSlotsForDate(int $therapistId, int $childId, string $dateIso): array;
 }

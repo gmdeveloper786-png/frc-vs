@@ -13,6 +13,7 @@ use App\Services\EnrollmentService;
 use App\Support\StaffBranchScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class EnrollmentController extends Controller
 {
@@ -32,11 +33,32 @@ class EnrollmentController extends Controller
 
     public function store(StoreEnrollmentRequest $request): JsonResponse
     {
-        $enrollments = $this->service->createEnrollments(
-            $request->validated(),
-            $request->user()->id,
-            $request->file('discount_file'),
-        );
+        $validated = $request->validated();
+        $childIds = $validated['child_ids'];
+
+        $enrollments = DB::transaction(function () use ($request, $validated, $childIds): array {
+            $primary = $validated;
+            unset($primary['extra_enrollments']);
+
+            $created = $this->service->createEnrollments(
+                $primary,
+                $request->user()->id,
+                $request->file('discount_file'),
+            );
+
+            foreach ($validated['extra_enrollments'] ?? [] as $extraKey => $extra) {
+                $created = array_merge(
+                    $created,
+                    $this->service->createEnrollments(
+                        array_merge($extra, ['child_ids' => $childIds]),
+                        $request->user()->id,
+                        $request->file("extra_enrollments.{$extraKey}.discount_file"),
+                    ),
+                );
+            }
+
+            return $created;
+        });
 
         $groupId = $enrollments[0]->enrollment_group_id;
 
@@ -62,7 +84,12 @@ class EnrollmentController extends Controller
     {
         StaffBranchScope::enforceEnrollmentBranch($request->user(), $enrollment);
         $this->authorize('update', $enrollment);
-        $updated = $this->service->update($enrollment, $request->validated(), $request->user()->id);
+        $updated = $this->service->update(
+            $enrollment,
+            $request->validated(),
+            $request->user()->id,
+            $request->file('discount_file'),
+        );
 
         return response()->json(['message' => 'Enrollment updated.', 'data' => new EnrollmentResource($updated)]);
     }
@@ -79,7 +106,7 @@ class EnrollmentController extends Controller
 
     public function reject(RejectEnrollmentRequest $request, Enrollment $enrollment): JsonResponse
     {
-        $this->authorize('update', $enrollment);
+        $this->authorize('reject', $enrollment);
         StaffBranchScope::enforceEnrollmentBranch($request->user(), $enrollment);
         $updated = $this->service->reject($enrollment, $request->user(), $request->validated('rejection_reason'));
 

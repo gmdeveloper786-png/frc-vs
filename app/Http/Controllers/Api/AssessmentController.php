@@ -22,7 +22,12 @@ class AssessmentController extends Controller
     {
         abort_unless($request->user()?->hasPermission('manage_assessments'), 403);
 
-        $filters = $request->only(['status', 'branch_id', 'date_from', 'date_to']);
+        $filters = $request->validate([
+            'status'    => ['nullable', 'string', 'max:50'],
+            'branch_id' => ['nullable', 'integer', 'min:1'],
+            'date_from' => ['nullable', 'date'],
+            'date_to'   => ['nullable', 'date'],
+        ]);
         if ($lockedBranch = StaffBranchScope::lockedBranchId($request->user())) {
             $filters['branch_id'] = $lockedBranch;
         }

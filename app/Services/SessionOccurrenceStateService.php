@@ -48,12 +48,12 @@ class SessionOccurrenceStateService
 
     public function normalizeDisplayStatus(string $status): string
     {
-        return $status === 'in_progress' ? 'scheduled' : $status;
+        return $status;
     }
 
     public function canCompleteStatus(string $status): bool
     {
-        return in_array($status, ['scheduled', 'in_progress'], true);
+        return $status === 'scheduled';
     }
 
     public function findOccurrence(EnrollmentSchedule $schedule, Carbon $occurrenceDate): ?EnrollmentScheduleOccurrence
@@ -248,12 +248,6 @@ class SessionOccurrenceStateService
             return 'cancelled';
         }
 
-        if ($schedule->status === 'in_progress'
-            && $schedule->started_at !== null
-            && Carbon::parse($schedule->started_at)->startOfDay()->isSameDay($occurrenceDate)) {
-            return 'in_progress';
-        }
-
         if ($schedule->status === 'completed'
             && $schedule->completed_at !== null
             && Carbon::parse($schedule->completed_at)->startOfDay()->isSameDay($occurrenceDate)) {
@@ -272,7 +266,7 @@ class SessionOccurrenceStateService
     {
         EnrollmentSchedule::query()
             ->whereNull('session_date')
-            ->whereIn('status', ['in_progress', 'completed', 'cancelled', 'no_show'])
+            ->whereIn('status', ['completed', 'cancelled', 'no_show'])
             ->whereHas('enrollment', fn ($q) => $q->where('repeat_weekly', true))
             ->update([
                 'status'              => 'scheduled',

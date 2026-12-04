@@ -154,6 +154,7 @@ class ChildPortalService
             'branch',
             'service',
             'therapist',
+            'paidPayments',
             'schedules' => fn ($q) => $q->with('therapist')->orderBy('session_date')->orderBy('time_slot'),
         ]);
 
@@ -179,7 +180,7 @@ class ChildPortalService
      */
     public function getEnrollmentsForSlipPicker(User $child): Collection
     {
-        return Enrollment::with(['branch', 'service', 'therapist'])
+        return Enrollment::with(['branch', 'service', 'therapist', 'paidPayments'])
             ->where('child_id', $child->id)
             ->visibleToChild()
             ->whereIn('status', ['approved', 'active'])
@@ -198,7 +199,7 @@ class ChildPortalService
      */
     public function getEnrollmentsForFeeSlipUpload(User $child): Collection
     {
-        return Enrollment::with(['branch', 'service', 'therapist'])
+        return Enrollment::with(['branch', 'service', 'therapist', 'paidPayments'])
             ->where('child_id', $child->id)
             ->visibleToChild()
             ->whereIn('status', ['approved', 'active'])
@@ -241,6 +242,7 @@ class ChildPortalService
     private function buildDashboardSummary(int $childId, int $totalAssessments): array
     {
         $enrollmentRows = Enrollment::query()
+            ->with('paidPayments')
             ->where('child_id', $childId)
             ->visibleToChild()
             ->whereIn('status', ['approved', 'active'])

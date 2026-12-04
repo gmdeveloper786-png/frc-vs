@@ -1,4 +1,4 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 @section('title', 'Schedule')
 @section('page-title', 'Schedule')
 
@@ -142,7 +142,7 @@
                                 <option value="all" {{ $statusFilter==='all' ? 'selected' : '' }}>All</option>
                                 <option value="scheduled" {{ $statusFilter==='scheduled' ? 'selected' : '' }}>Scheduled</option>
                                 <option value="completed" {{ $statusFilter==='completed' ? 'selected' : '' }}>Completed</option>
-                                <option value="cancelled" {{ $statusFilter==='cancelled' ? 'selected' : '' }}>Cancelled</option>
+                                <option value="cancelled" {{ $statusFilter==='cancelled' ? 'selected' : '' }}>Rescheduled</option>
                             </select>
                         </div>
             <div class="col-12 filter-actions d-flex flex-wrap gap-2">

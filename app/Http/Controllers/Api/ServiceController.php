@@ -57,8 +57,10 @@ class ServiceController extends Controller
         return response()->json(['message' => 'Service updated.', 'data' => new ServiceResource($updated)]);
     }
 
-    public function destroy(StoreServiceRequest $request, Service $service): JsonResponse
+    public function destroy(Request $request, Service $service): JsonResponse
     {
+        abort_if(! $request->user()->hasPermission('manage_services'), 403);
+
         $this->service->delete($service);
 
         return response()->json(['message' => 'Service permanently deleted.']);

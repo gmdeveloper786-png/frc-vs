@@ -4,6 +4,23 @@
 (function () {
     'use strict';
 
+    document.addEventListener('input', function (event) {
+        var el = event.target;
+        if (!el || !el.matches || !el.matches('[data-cnic-mask]')) {
+            return;
+        }
+        var digits = el.value.replace(/\D/g, '').slice(0, 13);
+        var formatted = digits;
+        if (digits.length > 5 && digits.length <= 12) {
+            formatted = digits.slice(0, 5) + '-' + digits.slice(5);
+        } else if (digits.length > 12) {
+            formatted = digits.slice(0, 5) + '-' + digits.slice(5, 12) + '-' + digits.slice(12);
+        }
+        if (el.value !== formatted) {
+            el.value = formatted;
+        }
+    });
+
     document.addEventListener('click', function (event) {
         var passToggle = event.target.closest('[data-pass-toggle]');
         if (passToggle) {

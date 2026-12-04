@@ -11,6 +11,7 @@ use App\Repositories\Interfaces\EnrollmentRepositoryInterface;
 use App\Repositories\Interfaces\PaymentRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Pagination\LengthAwarePaginator as LengthAwarePaginatorConcrete;
 
@@ -103,39 +104,59 @@ class PaymentService
             throw ValidationException::withMessages(['payment_method' => ['Cash payment cannot be submitted by child.']]);
         }
 
-        $amount = (float) (int) Money::round($data['amount']);
+        $amount = Money::round($data['amount']);
         if ($amount <= 0) {
             throw ValidationException::withMessages(['amount' => ['Amount must be greater than 0.']]);
         }
 
-        $outstanding = $enrollment->outstandingForSlipUpload();
-        if ($outstanding <= 0) {
-            $pending = $enrollment->sumPendingVerificationAmount();
-            $message = $pending > 0
-                ? 'A payment slip of '.frc_pkr($pending).' is already pending verification for this programme.'
-                : 'Your fee is fully paid. No payment slip is required.';
-
-            throw ValidationException::withMessages(['enrollment_id' => [$message]]);
-        }
-
-        if ($amount > $outstanding) {
-            throw ValidationException::withMessages(['amount' => ['Amount cannot exceed remaining fee.']]);
-        }
-
         $slipPath = $this->secureFiles->store($slipFile, 'payments/slips');
 
-        $payment = $this->paymentRepository->create([
-            'enrollment_id'        => $data['enrollment_id'],
-            'child_id'             => $child->id,
-            'amount'               => $amount,
-            'payment_method'       => $data['payment_method'],
-            'transaction_reference' => $data['transaction_reference'] ?? null,
-            'payment_slip'         => $slipPath,
-            'payment_date'         => $data['payment_date'],
-            'notes'                => $data['notes'] ?? null,
-            'submitted_by_role'    => 'child',
-            'status'               => 'pending_verification',
-        ]);
+        try {
+            $payment = DB::transaction(function () use ($data, $child, $amount, $slipPath): Payment {
+                $lockedEnrollment = Enrollment::query()
+                    ->whereKey($data['enrollment_id'])
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $lockedEnrollment || $lockedEnrollment->child_id !== $child->id) {
+                    throw ValidationException::withMessages(['enrollment_id' => ['Invalid enrollment.']]);
+                }
+
+                if (! $lockedEnrollment->isVisibleToChild()) {
+                    throw ValidationException::withMessages(['enrollment_id' => ['Enrollment is not active.']]);
+                }
+
+                $outstanding = $lockedEnrollment->outstandingForSlipUpload();
+                if ($outstanding <= 0) {
+                    $pending = $lockedEnrollment->sumPendingVerificationAmount();
+                    $message = $pending > 0
+                        ? 'A payment slip of '.frc_pkr($pending).' is already pending verification for this programme.'
+                        : 'Your fee is fully paid. No payment slip is required.';
+
+                    throw ValidationException::withMessages(['enrollment_id' => [$message]]);
+                }
+
+                if ($amount > $outstanding) {
+                    throw ValidationException::withMessages(['amount' => ['Amount cannot exceed remaining fee.']]);
+                }
+
+                return $this->paymentRepository->create([
+                    'enrollment_id'         => $data['enrollment_id'],
+                    'child_id'              => $child->id,
+                    'amount'                => $amount,
+                    'payment_method'        => $data['payment_method'],
+                    'transaction_reference' => $data['transaction_reference'] ?? null,
+                    'payment_slip'          => $slipPath,
+                    'payment_date'          => $data['payment_date'],
+                    'notes'                 => $data['notes'] ?? null,
+                    'submitted_by_role'     => 'child',
+                    'status'                => 'pending_verification',
+                ]);
+            });
+        } catch (\Throwable $e) {
+            $this->secureFiles->delete($slipPath);
+            throw $e;
+        }
 
         $this->notificationService->notifyPaymentSlipUploaded($payment);
 
@@ -160,47 +181,64 @@ class PaymentService
             throw ValidationException::withMessages(['amount' => ['Amount must be greater than 0.']]);
         }
 
-        $collectible = $enrollment->outstandingForSlipUpload();
-        if ($collectible <= 0) {
-            $pending = $enrollment->sumPendingVerificationAmount();
-            $message = $pending > 0
-                ? 'A payment of '.frc_pkr($pending).' is already pending verification. Verify or reject it before recording another manual payment.'
-                : 'This enrollment is already fully paid.';
-
-            throw ValidationException::withMessages(['enrollment_id' => [$message]]);
-        }
-
-        if ($amount > $collectible) {
-            throw ValidationException::withMessages(['amount' => ['Amount cannot exceed the available balance of '.frc_pkr($collectible).' (pending verification amounts are reserved).']]);
-        }
-
-        $receiptNumber = $this->paymentRepository->generateReceiptNumber();
-
         $role = $staff->role?->name;
-        $remainingBefore = $enrollment->outstandingAmount();
 
-        $payment = $this->paymentRepository->create([
-            'enrollment_id'     => $data['enrollment_id'],
-            'child_id'          => $enrollment->child_id,
-            'received_by'       => $staff->id,
-            'verified_by'       => $staff->id,
-            'amount'            => $amount,
-            'payment_method'    => 'cash',
-            'transaction_reference' => null,
-            'receipt_number'    => $receiptNumber,
-            'payment_date'      => $data['payment_date'],
-            'notes'             => $data['notes'] ?? null,
-            'submitted_by_role' => $role,
-            'status'            => 'paid',
-            'verified_at'       => now(),
-        ]);
+        [$payment, $lockedEnrollment, $becameFullyPaid] = DB::transaction(function () use ($data, $staff, $amount, $role): array {
+            $lockedEnrollment = Enrollment::query()
+                ->whereKey($data['enrollment_id'])
+                ->lockForUpdate()
+                ->first();
 
-        $this->enrollmentRepository->recalculatePaidAmount($enrollment);
-        $enrollment->refresh();
+            if (! $lockedEnrollment || ! in_array($lockedEnrollment->status, ['approved', 'active'], true)) {
+                throw ValidationException::withMessages(['enrollment_id' => ['Enrollment is not active.']]);
+            }
+
+            $collectible = $lockedEnrollment->outstandingForSlipUpload();
+            if ($collectible <= 0) {
+                $pending = $lockedEnrollment->sumPendingVerificationAmount();
+                $message = $pending > 0
+                    ? 'A payment of '.frc_pkr($pending).' is already pending verification. Verify or reject it before recording another manual payment.'
+                    : 'This enrollment is already fully paid.';
+
+                throw ValidationException::withMessages(['enrollment_id' => [$message]]);
+            }
+
+            if ($amount > $collectible) {
+                throw ValidationException::withMessages(['amount' => ['Amount cannot exceed the available balance of '.frc_pkr($collectible).' (pending verification amounts are reserved).']]);
+            }
+
+            $receiptNumber = $this->paymentRepository->generateReceiptNumber();
+            $remainingBefore = $lockedEnrollment->outstandingAmount();
+
+            $payment = $this->paymentRepository->create([
+                'enrollment_id'         => $data['enrollment_id'],
+                'child_id'              => $lockedEnrollment->child_id,
+                'received_by'           => $staff->id,
+                'verified_by'           => $staff->id,
+                'amount'                => $amount,
+                'payment_method'        => 'cash',
+                'transaction_reference' => null,
+                'receipt_number'        => $receiptNumber,
+                'payment_date'          => $data['payment_date'],
+                'notes'                 => $data['notes'] ?? null,
+                'submitted_by_role'     => $role,
+                'status'                => 'paid',
+                'verified_at'           => now(),
+            ]);
+
+            $lockedEnrollment->unsetRelation('paidPayments');
+            $this->enrollmentRepository->recalculatePaidAmount($lockedEnrollment);
+            $lockedEnrollment->refresh();
+            $lockedEnrollment->unsetRelation('paidPayments');
+
+            $becameFullyPaid = $remainingBefore > 0 && $lockedEnrollment->outstandingAmount() <= 0;
+
+            return [$payment, $lockedEnrollment, $becameFullyPaid];
+        });
 
         $this->notificationService->notifyManualPaymentAdded($payment);
-        if ($remainingBefore > 0 && $enrollment->fresh()->outstandingAmount() <= 0) {
-            $this->notificationService->notifyFeeFullyPaid($enrollment);
+        if ($becameFullyPaid) {
+            $this->notificationService->notifyFeeFullyPaid($lockedEnrollment);
         }
 
         return $payment->fresh(['enrollment', 'child', 'receivedBy']);
@@ -211,40 +249,52 @@ class PaymentService
      */
     public function verify(Payment $payment, User $verifiedBy): Payment
     {
-        if ($payment->status !== 'pending_verification') {
-            throw ValidationException::withMessages(['payment' => ['Payment is not pending verification.']]);
-        }
+        [$payment, $enrollment, $becameFullyPaid] = DB::transaction(function () use ($payment, $verifiedBy): array {
+            $lockedPayment = Payment::query()
+                ->whereKey($payment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        // Official digital receipt (FRC-…) issued when admin verifies the uploaded fee slip.
-        $updates = [
-            'status'         => 'paid',
-            'verified_by'    => $verifiedBy->id,
-            'verified_at'    => now(),
-            'received_by'    => $verifiedBy->id,
-        ];
-        if (! filled($payment->receipt_number)) {
-            $updates['receipt_number'] = $this->paymentRepository->generateReceiptNumber();
-        }
+            if ($lockedPayment->status !== 'pending_verification') {
+                throw ValidationException::withMessages(['payment' => ['Payment is not pending verification.']]);
+            }
 
-        $this->paymentRepository->update($payment, $updates);
+            // Official digital receipt (FRC-…) issued when admin verifies the uploaded fee slip.
+            $updates = [
+                'status'      => 'paid',
+                'verified_by' => $verifiedBy->id,
+                'verified_at' => now(),
+                'received_by' => $verifiedBy->id,
+            ];
+            if (! filled($lockedPayment->receipt_number)) {
+                $updates['receipt_number'] = $this->paymentRepository->generateReceiptNumber();
+            }
 
-        $payment->refresh();
+            $this->paymentRepository->update($lockedPayment, $updates);
+            $lockedPayment->refresh();
 
-        $enrollment = $this->resolveEnrollment($payment);
+            $lockedEnrollment = $lockedPayment->enrollment_id
+                ? Enrollment::withTrashed()->whereKey($lockedPayment->enrollment_id)->lockForUpdate()->first()
+                : null;
+
+            if ($lockedEnrollment === null) {
+                return [$lockedPayment, null, false];
+            }
+
+            $lockedEnrollment->unsetRelation('paidPayments');
+            $remainingBefore = $lockedEnrollment->outstandingAmount();
+
+            $this->enrollmentRepository->recalculatePaidAmount($lockedEnrollment);
+            $lockedEnrollment->refresh();
+            $lockedEnrollment->unsetRelation('paidPayments');
+            $remainingAfter = $lockedEnrollment->outstandingAmount();
+
+            return [$lockedPayment, $lockedEnrollment, $remainingBefore > 0 && $remainingAfter <= 0];
+        });
 
         $this->notificationService->notifyPaymentApproved($payment);
 
-        if ($enrollment === null) {
-            return $payment;
-        }
-
-        $remainingBefore = $enrollment->outstandingAmount();
-
-        $this->enrollmentRepository->recalculatePaidAmount($enrollment);
-        $enrollment->refresh();
-        $remainingAfter = $enrollment->outstandingAmount();
-
-        if ($remainingBefore > 0 && $remainingAfter <= 0) {
+        if ($enrollment !== null && $becameFullyPaid) {
             $this->notificationService->notifyFeeFullyPaid($enrollment);
         }
 
@@ -256,18 +306,25 @@ class PaymentService
      */
     public function reject(Payment $payment, User $rejectedBy, string $reason): Payment
     {
-        if ($payment->status !== 'pending_verification') {
-            throw ValidationException::withMessages(['payment' => ['Payment is not pending verification.']]);
-        }
+        $payment = DB::transaction(function () use ($payment, $rejectedBy, $reason): Payment {
+            $lockedPayment = Payment::query()
+                ->whereKey($payment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $this->paymentRepository->update($payment, [
-            'status'           => 'rejected',
-            'rejection_reason' => $reason,
-            'verified_by'      => $rejectedBy->id,
-            'verified_at'      => now(),
-        ]);
+            if ($lockedPayment->status !== 'pending_verification') {
+                throw ValidationException::withMessages(['payment' => ['Payment is not pending verification.']]);
+            }
 
-        $payment->refresh();
+            $this->paymentRepository->update($lockedPayment, [
+                'status'           => 'rejected',
+                'rejection_reason' => $reason,
+                'verified_by'      => $rejectedBy->id,
+                'verified_at'      => now(),
+            ]);
+
+            return $lockedPayment->fresh();
+        });
 
         $this->notificationService->notifyPaymentRejected($payment);
 

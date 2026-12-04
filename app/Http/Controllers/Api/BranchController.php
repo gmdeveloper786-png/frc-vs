@@ -49,8 +49,10 @@ class BranchController extends Controller
         return response()->json(['message' => 'Branch updated.', 'data' => new BranchResource($updated)]);
     }
 
-    public function destroy(StoreBranchRequest $request, Branch $branch): JsonResponse
+    public function destroy(Request $request, Branch $branch): JsonResponse
     {
+        abort_if(! $request->user()->hasPermission('manage_branches'), 403);
+
         $this->service->delete($branch);
 
         return response()->json(['message' => 'Branch permanently deleted.']);

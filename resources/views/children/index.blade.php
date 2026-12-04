@@ -102,7 +102,7 @@
         <div class="row g-2 align-items-end form-frc">
             <div class="col-12 col-lg-4">
                 <label class="form-label small text-muted mb-1">Search</label>
-                <input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="GR number, name, email, phone...">
+                <input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="GR number, name, NIC, email, phone...">
             </div>
             <div class="col-12 col-sm-6 col-lg-2">
                 <label class="form-label small text-muted mb-1">Status</label>
@@ -170,7 +170,7 @@
             <table class="table-frc mb-0">
                 <thead>
                     <tr>
-                        <th>GR No.</th><th>Name</th><th>Branch</th><th>Email</th><th>Phone</th><th>Age</th><th>Gender</th><th>Status</th>
+                        <th>GR No.</th><th>Name</th><th>NIC</th><th>Branch</th><th>Email</th><th>Phone</th><th>Age</th><th>Gender</th><th>Status</th>
                         @if(auth()->user()?->hasPermission('manage_assessments') || auth()->user()?->hasPermission('view_enrollments') || auth()->user()?->hasPermission('manage_enrollments'))
                             <th class="text-center">Assessments</th><th class="text-center">Enrollments</th>
                         @endif
@@ -184,6 +184,7 @@
                             <td style="font-weight:600;color:var(--navy); white-space:nowrap;">
                                 {{ $child->full_name ?? '—' }}
                             </td>
+                            <td style="font-size:13px;font-family:monospace;white-space:nowrap;">{{ $child->nic ?? '—' }}</td>
                             <td style="font-size:13px; white-space:nowrap;">{{ $child->branch?->displayLabel() ?? '—' }}</td>
                             <td style="font-size:13px; white-space:nowrap;">{{ $child->email ?? '—' }}</td>
                             <td style="font-size:13px; white-space:nowrap;">{{ $child->phone_number ?? '—' }}</td>

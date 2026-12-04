@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Enrollment;
 use App\Models\User;
+use App\Support\StaffBranchScope;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class EnrollmentPolicy
@@ -26,9 +27,10 @@ class EnrollmentPolicy
                 && $enrollment->isVisibleToChild();
         }
 
-        return $user->hasPermission('manage_enrollments')
+        return ($user->hasPermission('manage_enrollments')
             || $user->hasPermission('view_enrollments')
-            || $user->hasPermission('view_finance_reports');
+            || $user->hasPermission('view_finance_reports'))
+            && StaffBranchScope::matchesAdminBranch($user, $enrollment->branch_id);
     }
 
     public function create(User $user): bool
@@ -46,7 +48,8 @@ class EnrollmentPolicy
             return false;
         }
 
-        return $user->hasPermission('manage_enrollments');
+        return $user->hasPermission('manage_enrollments')
+            && StaffBranchScope::matchesAdminBranch($user, $enrollment->branch_id);
     }
 
     public function delete(User $user, Enrollment $enrollment): bool
@@ -55,7 +58,8 @@ class EnrollmentPolicy
             return false;
         }
 
-        return $user->hasPermission('manage_enrollments');
+        return $user->hasPermission('manage_enrollments')
+            && StaffBranchScope::matchesAdminBranch($user, $enrollment->branch_id);
     }
 
     public function approve(User $user, Enrollment $enrollment): bool
@@ -64,7 +68,8 @@ class EnrollmentPolicy
             return $user->hasPermission('approve_high_discount');
         }
 
-        return $user->hasPermission('manage_enrollments');
+        return $user->hasPermission('manage_enrollments')
+            && StaffBranchScope::matchesAdminBranch($user, $enrollment->branch_id);
     }
 
     public function reject(User $user, Enrollment $enrollment): bool
@@ -73,7 +78,8 @@ class EnrollmentPolicy
             return $user->hasPermission('approve_high_discount');
         }
 
-        return $user->hasPermission('manage_enrollments');
+        return $user->hasPermission('manage_enrollments')
+            && StaffBranchScope::matchesAdminBranch($user, $enrollment->branch_id);
     }
 
     /**
@@ -85,7 +91,7 @@ class EnrollmentPolicy
             || $user->hasPermission('view_enrollments')
             || $user->hasPermission('view_finance_reports')
             || $user->hasPermission('manage_payments')) {
-            return true;
+            return StaffBranchScope::matchesAdminBranch($user, $enrollment->branch_id);
         }
 
         if ($user->role?->name === 'child') {

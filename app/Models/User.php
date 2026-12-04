@@ -21,6 +21,7 @@ class User extends Authenticatable
         'full_name',
         'father_name',
         'email',
+        'nic',
         'gr_number',
         'password',
         'role_id',
@@ -179,12 +180,6 @@ class User extends Authenticatable
     public function verifiedPayments(): HasMany
     {
         return $this->hasMany(Payment::class, 'verified_by');
-    }
-
-    /** Progress / session documentation authored by this therapist. */
-    public function therapistProgressNotes(): HasMany
-    {
-        return $this->hasMany(ProgressNote::class, 'therapist_id');
     }
 
     public function approvedBy(): BelongsTo

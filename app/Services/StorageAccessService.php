@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\Enrollment;
 use App\Models\Payment;
+use App\Models\TherapistProfile;
 use App\Models\User;
+use App\Support\StaffBranchScope;
 
 class StorageAccessService
 {
@@ -46,14 +48,22 @@ class StorageAccessService
             return true;
         }
 
-        return $user->hasPermission('manage_payments')
+        if (! ($user->hasPermission('manage_payments')
             || $user->hasPermission('verify_payments')
-            || $user->hasPermission('view_finance_reports');
+            || $user->hasPermission('view_finance_reports'))) {
+            return false;
+        }
+
+        $payment->loadMissing(['enrollment', 'child']);
+        $branchId = $payment->enrollment?->branch_id ?? $payment->child?->branch_id;
+
+        return StaffBranchScope::matchesAdminBranch($user, $branchId !== null ? (int) $branchId : null);
     }
 
     private function canAccessDiscountFile(User $user, string $path): bool
     {
-        if (! Enrollment::query()->where('discount_file', $path)->exists()) {
+        $enrollment = Enrollment::query()->where('discount_file', $path)->first();
+        if ($enrollment === null) {
             return false;
         }
 
@@ -61,29 +71,30 @@ class StorageAccessService
             return true;
         }
 
-        return $user->hasPermission('manage_enrollments')
-            || $user->hasPermission('approve_high_discount');
+        if (! ($user->hasPermission('manage_enrollments')
+            || $user->hasPermission('approve_high_discount'))) {
+            return false;
+        }
+
+        return StaffBranchScope::matchesAdminBranch($user, $enrollment->branch_id !== null ? (int) $enrollment->branch_id : null);
     }
 
     private function canAccessTherapistDocument(User $user, string $path): bool
     {
-        $exists = \App\Models\TherapistProfile::query()
+        $profile = TherapistProfile::query()
             ->whereJsonContains('documents', $path)
-            ->exists();
+            ->first();
 
-        if (! $exists) {
+        if ($profile === null) {
             return false;
         }
 
         if ($user->hasPermission('manage_therapists')) {
-            return true;
+            return StaffBranchScope::matchesAdminBranch($user, $profile->branch_id !== null ? (int) $profile->branch_id : null);
         }
 
         if ($user->isTherapist()) {
-            return \App\Models\TherapistProfile::query()
-                ->where('user_id', $user->id)
-                ->whereJsonContains('documents', $path)
-                ->exists();
+            return (int) $profile->user_id === (int) $user->id;
         }
 
         return false;

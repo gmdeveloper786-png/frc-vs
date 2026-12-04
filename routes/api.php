@@ -129,6 +129,8 @@ Route::middleware(['auth:sanctum', 'active_user', 'approved_child', 'reject_acco
             Route::get('/', [EnrollmentController::class, 'index']);
             Route::post('/', [EnrollmentController::class, 'store']);
             Route::put('/{enrollment}', [EnrollmentController::class, 'update']);
+        });
+        Route::middleware('permission:manage_enrollments,approve_high_discount')->group(function () {
             Route::post('/{enrollment}/approve', [EnrollmentController::class, 'approve']);
             Route::post('/{enrollment}/reject', [EnrollmentController::class, 'reject']);
         });

@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\Service;
 use App\Models\User;
 use App\Services\ReportService;
+use App\Support\StaffBranchScope;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
@@ -23,13 +24,17 @@ class ReportController extends Controller
 
     public function finance(FinanceReportFilterRequest $request): View
     {
-        $filters  = $request->validated();
+        $filters  = StaffBranchScope::paymentFiltersForStaff($request->user(), $request->validated());
         $summary  = $this->reportService->getFinanceSummary($filters);
         $perPage  = (int) ($filters['per_page'] ?? 15);
         $records  = $this->reportService->getStudentFeeRecords($filters, $perPage);
-        $branches = Branch::published()->forDropdown()->orderedForDropdown()->get();
+        $branches = StaffBranchScope::publishedBranchesFor($request->user());
         $therapists = User::query()
             ->byRole(Role::THERAPIST)
+            ->when(
+                StaffBranchScope::lockedBranchId($request->user()),
+                fn ($q, int $branchId) => $q->whereHas('therapistProfile', fn ($tp) => $tp->where('branch_id', $branchId))
+            )
             ->orderBy('full_name')
             ->get(['id', 'full_name']);
         $services = Service::published()->orderBy('name')->get(['id', 'name']);
@@ -42,7 +47,7 @@ class ReportController extends Controller
         $format = strtolower($format);
         abort_unless(in_array($format, ['csv', 'pdf'], true), 404);
 
-        $filters = $request->validated();
+        $filters = StaffBranchScope::paymentFiltersForStaff($request->user(), $request->validated());
         $summary = $this->reportService->getFinanceSummary($filters);
         $recordCount = $this->reportService->countFinancePaymentRecords($filters);
 
@@ -67,7 +72,7 @@ class ReportController extends Controller
 
     public function financePrint(FinanceReportFilterRequest $request): View|RedirectResponse
     {
-        $filters = $request->validated();
+        $filters = StaffBranchScope::paymentFiltersForStaff($request->user(), $request->validated());
         $recordCount = $this->reportService->countFinancePaymentRecords($filters);
 
         if ($recordCount > ReportService::MAX_PDF_EXPORT_ROWS) {

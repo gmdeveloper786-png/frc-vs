@@ -135,7 +135,10 @@ class EnrollmentRepository implements EnrollmentRepositoryInterface
     {
         return DB::transaction(function () use ($enrollment, $data, $schedules) {
             $enrollment->update($data);
-            EnrollmentSchedule::query()->where('enrollment_id', $enrollment->id)->delete();
+            EnrollmentSchedule::query()
+                ->where('enrollment_id', $enrollment->id)
+                ->where('is_makeup', false)
+                ->delete();
             foreach ($schedules as $schedule) {
                 EnrollmentSchedule::create(array_merge($schedule, ['enrollment_id' => $enrollment->id]));
             }
@@ -151,6 +154,7 @@ class EnrollmentRepository implements EnrollmentRepositoryInterface
 
     public function recalculatePaidAmount(Enrollment $enrollment): void
     {
+        $enrollment->unsetRelation('paidPayments');
         $paidAmount = $enrollment->sumPaidFromPayments();
         $finalTotal = Money::round($enrollment->getAttributes()['final_total'] ?? 0);
         $remaining  = Money::sub($finalTotal, $paidAmount);
@@ -173,6 +177,7 @@ class EnrollmentRepository implements EnrollmentRepositoryInterface
     {
         return EnrollmentSchedule::query()
             ->where('therapist_id', $therapistId)
+            ->where('is_makeup', false)
             ->when($excludeEnrollmentId !== null, fn($q) => $q->where('enrollment_id', '!=', $excludeEnrollmentId))
             ->where('status', '!=', 'cancelled')
             ->whereHas('enrollment', function ($q) {
@@ -199,6 +204,7 @@ class EnrollmentRepository implements EnrollmentRepositoryInterface
 
         return EnrollmentSchedule::query()
             ->where('therapist_id', $therapistId)
+            ->where('is_makeup', false)
             ->when($excludeEnrollmentId !== null, fn($q) => $q->where('enrollment_id', '!=', $excludeEnrollmentId))
             ->where('status', '!=', 'cancelled')
             ->whereRaw('LOWER(TRIM(day)) = ?', [$dayNorm])
@@ -214,6 +220,7 @@ class EnrollmentRepository implements EnrollmentRepositoryInterface
     public function occupiedSlotPairsForChild(int $childId, ?int $excludeEnrollmentId = null): array
     {
         return EnrollmentSchedule::query()
+            ->where('is_makeup', false)
             ->where('status', '!=', 'cancelled')
             ->whereHas('enrollment', function ($q) use ($childId, $excludeEnrollmentId) {
                 $q->where('child_id', $childId)
@@ -242,6 +249,7 @@ class EnrollmentRepository implements EnrollmentRepositoryInterface
         $slotNorm = trim($timeSlot);
 
         return EnrollmentSchedule::query()
+            ->where('is_makeup', false)
             ->where('status', '!=', 'cancelled')
             ->whereRaw('LOWER(TRIM(day)) = ?', [$dayNorm])
             ->where('time_slot', $slotNorm)
@@ -257,5 +265,110 @@ class EnrollmentRepository implements EnrollmentRepositoryInterface
                 }
             })
             ->exists();
+    }
+
+    public function therapistSlotOccupiedOnDate(int $therapistId, string $dateIso, string $timeSlot): bool
+    {
+        $dayNorm  = strtolower(\Carbon\Carbon::parse($dateIso)->format('l'));
+        $slotNorm = trim($timeSlot);
+
+        return EnrollmentSchedule::query()
+            ->where('therapist_id', $therapistId)
+            ->where('status', '!=', 'cancelled')
+            ->where('time_slot', $slotNorm)
+            ->whereHas('enrollment', fn ($q) => $q->whereIn('status', [
+                'pending_super_admin_approval',
+                'approved',
+                'active',
+            ]))
+            ->where(function ($q) use ($dateIso, $dayNorm): void {
+                $q->whereDate('session_date', $dateIso)
+                    ->orWhere(function ($recurring) use ($dateIso, $dayNorm): void {
+                        $recurring->whereNull('session_date')
+                            ->whereRaw('LOWER(TRIM(day)) = ?', [$dayNorm])
+                            ->whereDoesntHave('occurrences', function ($occ) use ($dateIso): void {
+                                $occ->whereDate('occurrence_date', $dateIso)
+                                    ->whereIn('status', ['cancelled', 'no_show']);
+                            });
+                    });
+            })
+            ->exists();
+    }
+
+    public function childSlotOccupiedOnDate(int $childId, string $dateIso, string $timeSlot): bool
+    {
+        $dayNorm  = strtolower(\Carbon\Carbon::parse($dateIso)->format('l'));
+        $slotNorm = trim($timeSlot);
+
+        return EnrollmentSchedule::query()
+            ->where('status', '!=', 'cancelled')
+            ->where('time_slot', $slotNorm)
+            ->whereHas('enrollment', fn ($q) => $q
+                ->where('child_id', $childId)
+                ->whereIn('status', [
+                    'pending_super_admin_approval',
+                    'approved',
+                    'active',
+                ]))
+            ->where(function ($q) use ($dateIso, $dayNorm): void {
+                $q->whereDate('session_date', $dateIso)
+                    ->orWhere(function ($recurring) use ($dateIso, $dayNorm): void {
+                        $recurring->whereNull('session_date')
+                            ->whereRaw('LOWER(TRIM(day)) = ?', [$dayNorm])
+                            ->whereDoesntHave('occurrences', function ($occ) use ($dateIso): void {
+                                $occ->whereDate('occurrence_date', $dateIso)
+                                    ->whereIn('status', ['cancelled', 'no_show']);
+                            });
+                    });
+            })
+            ->exists();
+    }
+
+    public function occupiedTimeSlotsForDate(int $therapistId, int $childId, string $dateIso): array
+    {
+        $dayNorm = strtolower(\Carbon\Carbon::parse($dateIso)->format('l'));
+
+        $baseMatch = function ($q) use ($dateIso, $dayNorm): void {
+            $q->whereDate('session_date', $dateIso)
+                ->orWhere(function ($recurring) use ($dateIso, $dayNorm): void {
+                    $recurring->whereNull('session_date')
+                        ->whereRaw('LOWER(TRIM(day)) = ?', [$dayNorm])
+                        ->whereDoesntHave('occurrences', function ($occ) use ($dateIso): void {
+                            $occ->whereDate('occurrence_date', $dateIso)
+                                ->whereIn('status', ['cancelled', 'no_show']);
+                        });
+                });
+        };
+
+        $therapistSlots = EnrollmentSchedule::query()
+            ->where('therapist_id', $therapistId)
+            ->where('status', '!=', 'cancelled')
+            ->whereHas('enrollment', fn ($q) => $q->whereIn('status', [
+                'pending_super_admin_approval',
+                'approved',
+                'active',
+            ]))
+            ->where($baseMatch)
+            ->pluck('time_slot');
+
+        $childSlots = EnrollmentSchedule::query()
+            ->where('status', '!=', 'cancelled')
+            ->whereHas('enrollment', fn ($q) => $q
+                ->where('child_id', $childId)
+                ->whereIn('status', [
+                    'pending_super_admin_approval',
+                    'approved',
+                    'active',
+                ]))
+            ->where($baseMatch)
+            ->pluck('time_slot');
+
+        return $therapistSlots
+            ->merge($childSlots)
+            ->map(fn ($s) => trim((string) $s))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
     }
 }

@@ -12,7 +12,7 @@
         @if(($detail['status'] ?? '') === 'cancelled')
             <div class="alert border-0 mb-4" role="alert" style="border-radius:12px;background:rgba(220,53,69,0.08);color:var(--navy);">
                 <i class="fa-solid fa-circle-info me-2" style="color:var(--danger);"></i>
-                Session cancelled. Please contact the centre for rescheduling.
+                Session marked for rescheduling. Please contact the centre for a makeup slot.
             </div>
         @endif
         <dl class="row mb-0 small">
@@ -38,7 +38,35 @@
             <dd class="col-sm-8 mb-2">{{ $detail['enrollment_label'] }}</dd>
 
             <dt class="col-sm-4 text-muted mb-2">Status</dt>
-            <dd class="col-sm-8 mb-2">{{ $detail['status_label'] }}</dd>
+            <dd class="col-sm-8 mb-2">
+                {{ $detail['status_label'] }}
+                @if(! empty($detail['is_makeup']))
+                    <span class="badge-status badge-approved ms-1" style="font-size:11px;">Makeup Session</span>
+                @endif
+            </dd>
+
+            @if(! empty($detail['is_makeup']) && ! empty($detail['makeup_for_date']) && ! empty($detail['makeup_for_schedule_id']))
+                <dt class="col-sm-4 text-muted mb-2">Makeup for missed session</dt>
+                <dd class="col-sm-8 mb-2">
+                    <a href="{{ route('child.schedule.show', ['schedule' => $detail['makeup_for_schedule_id'], 'session_date' => $detail['makeup_for_date']]) }}" class="fw-semibold" style="color:var(--teal-dark);text-decoration:underline;">
+                        {{ \Carbon\Carbon::parse($detail['makeup_for_date'])->format('l, d M Y') }}
+                        <i class="fa-solid fa-arrow-up-right-from-square ms-1" style="font-size:11px;"></i>
+                    </a>
+                </dd>
+            @endif
+
+            @if(! empty($detail['makeup_schedule_id']) && ! empty($detail['makeup_session_date']))
+                <dt class="col-sm-4 text-muted mb-2">Makeup scheduled</dt>
+                <dd class="col-sm-8 mb-2">
+                    <a href="{{ route('child.schedule.show', ['schedule' => $detail['makeup_schedule_id'], 'session_date' => $detail['makeup_session_date']]) }}" class="fw-semibold" style="color:var(--teal-dark);text-decoration:underline;">
+                        {{ \Carbon\Carbon::parse($detail['makeup_session_date'])->format('l, d M Y') }}
+                        @if(! empty($detail['makeup_time_slot']))
+                            ({{ $detail['makeup_time_slot'] }})
+                        @endif
+                        <i class="fa-solid fa-arrow-up-right-from-square ms-1" style="font-size:11px;"></i>
+                    </a>
+                </dd>
+            @endif
 
             @if(! empty($detail['notes']) && ($detail['status'] ?? '') !== 'cancelled')
                 <dt class="col-sm-4 text-muted mb-2">Notes / instructions</dt>

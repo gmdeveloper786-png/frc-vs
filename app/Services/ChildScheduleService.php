@@ -28,7 +28,8 @@ class ChildScheduleService
 
     public function __construct(
         private readonly SessionOccurrenceStateService $occurrenceState,
-    ) {}
+    ) {
+    }
 
     public function getPaginatedSchedules(int $childId, Request $request): LengthAwarePaginator
     {
@@ -76,13 +77,13 @@ class ChildScheduleService
         $rows = $this->getExpandedOccurrences($childId);
 
         $therapists = $rows
-            ->filter(fn(array $r) => ! empty($r['therapist_id']))
+            ->filter(fn(array $r) => !empty($r['therapist_id']))
             ->unique('therapist_id')
             ->map(fn(array $r) => ['id' => (int) $r['therapist_id'], 'name' => $r['therapist_name']])
             ->values();
 
         $services = $rows
-            ->filter(fn(array $r) => ! empty($r['service_id']))
+            ->filter(fn(array $r) => !empty($r['service_id']))
             ->unique('service_id')
             ->map(fn(array $r) => ['id' => (int) $r['service_id'], 'name' => $r['service_name']])
             ->values();
@@ -98,11 +99,11 @@ class ChildScheduleService
         $schedule = EnrollmentSchedule::with(['enrollment', 'therapist', 'branch'])
             ->find($scheduleId);
 
-        if (! $schedule || ! $schedule->enrollment || (int) $schedule->enrollment->child_id !== $childId) {
+        if (!$schedule || !$schedule->enrollment || (int) $schedule->enrollment->child_id !== $childId) {
             return null;
         }
 
-        if (! $schedule->enrollment->isVisibleToChild()) {
+        if (!$schedule->enrollment->isVisibleToChild()) {
             return null;
         }
 
@@ -151,7 +152,7 @@ class ChildScheduleService
         $enrollment = Enrollment::with(['schedules.therapist', 'schedules.branch', 'branch', 'service', 'therapist'])
             ->find($enrollmentId);
 
-        if (! $enrollment) {
+        if (!$enrollment) {
             return $this->enrollmentOccurrencesCache[$enrollmentId] = collect();
         }
 
@@ -176,9 +177,9 @@ class ChildScheduleService
         $rows = $this->getExpandedOccurrencesForEnrollmentId((int) $enrollment->id);
 
         return [
-            'paginator'     => $this->paginateExpandedOccurrenceRows($rows, $request),
+            'paginator' => $this->paginateExpandedOccurrenceRows($rows, $request),
             'filterOptions' => $this->filterOptionsFromEnrollment($enrollment),
-            'stats'         => $this->statsFromExpandedRows($enrollment, $rows),
+            'stats' => $this->statsFromExpandedRows($enrollment, $rows),
         ];
     }
 
@@ -194,7 +195,7 @@ class ChildScheduleService
 
         $schedulesById = $enrollment->schedules->keyBy('id');
         $recurringIds = $enrollment->schedules
-            ->filter(fn (EnrollmentSchedule $s): bool => $this->occurrenceState->isRecurringTemplate($s))
+            ->filter(fn(EnrollmentSchedule $s): bool => $this->occurrenceState->isRecurringTemplate($s))
             ->pluck('id');
 
         $occurrencesBySchedule = $recurringIds->isEmpty()
@@ -217,7 +218,7 @@ class ChildScheduleService
             if ($this->occurrenceState->isRecurringTemplate($schedule)) {
                 $occurrence = $occurrencesBySchedule
                     ->get($schedule->id, collect())
-                    ->first(fn (\App\Models\EnrollmentScheduleOccurrence $o): bool => $o->occurrence_date->isSameDay($sessionDate));
+                    ->first(fn(\App\Models\EnrollmentScheduleOccurrence $o): bool => $o->occurrence_date->isSameDay($sessionDate));
                 $status = $this->occurrenceState->resolveRecurringOccurrenceStatus($schedule, $sessionDate, $occurrence);
             } else {
                 $status = $this->occurrenceState->effectiveStatus($schedule, $sessionDate);
@@ -246,7 +247,7 @@ class ChildScheduleService
     public function getFilterOptionsForEnrollment(int $enrollmentId): array
     {
         $enrollment = Enrollment::with(['schedules.therapist', 'service'])->find($enrollmentId);
-        if (! $enrollment) {
+        if (!$enrollment) {
             return ['therapists' => collect(), 'services' => collect()];
         }
 
@@ -283,10 +284,10 @@ class ChildScheduleService
     private function filterOptionsFromEnrollment(Enrollment $enrollment): array
     {
         $therapists = $enrollment->schedules
-            ->filter(fn (EnrollmentSchedule $schedule): bool => (int) ($schedule->therapist_id ?? 0) > 0)
+            ->filter(fn(EnrollmentSchedule $schedule): bool => (int) ($schedule->therapist_id ?? 0) > 0)
             ->unique('therapist_id')
-            ->map(fn (EnrollmentSchedule $schedule) => [
-                'id'   => (int) $schedule->therapist_id,
+            ->map(fn(EnrollmentSchedule $schedule) => [
+                'id' => (int) $schedule->therapist_id,
                 'name' => $schedule->therapist?->full_name ?? '—',
             ])
             ->values();
@@ -294,10 +295,12 @@ class ChildScheduleService
         $services = collect();
         if ($enrollment->service_id) {
             $enrollment->loadMissing('service');
-            $services = collect([[
-                'id'   => (int) $enrollment->service_id,
-                'name' => $enrollment->service?->name ?? '—',
-            ]]);
+            $services = collect([
+                [
+                    'id' => (int) $enrollment->service_id,
+                    'name' => $enrollment->service?->name ?? '—',
+                ]
+            ]);
         }
 
         return compact('therapists', 'services');
@@ -313,15 +316,15 @@ class ChildScheduleService
 
         $completedSessions = $rows->where('status', 'completed')->count();
         $upcomingSessions = $rows->filter(
-            fn (array $r): bool => $r['status'] === 'scheduled'
+            fn(array $r): bool => $r['status'] === 'scheduled'
                 && $r['session_date']->greaterThanOrEqualTo($today),
         )->count();
 
         return [
-            'total_sessions'       => (int) $enrollment->total_sessions,
-            'completed_sessions'   => $completedSessions,
-            'upcoming_sessions'    => $upcomingSessions,
-            'payment_status'       => $enrollment->payment_status,
+            'total_sessions' => (int) $enrollment->total_sessions,
+            'completed_sessions' => $completedSessions,
+            'upcoming_sessions' => $upcomingSessions,
+            'payment_status' => $enrollment->payment_status,
             'payment_status_label' => Payment::labelForEnrollmentPaymentStatus($enrollment->payment_status),
         ];
     }
@@ -364,28 +367,57 @@ class ChildScheduleService
             return collect();
         }
 
-        if ($this->shouldGenerateRecurringGrid($enrollment)) {
-            return collect($this->generateRecurringOccurrences($enrollment));
+        $regularSchedules = $enrollment->schedules->filter(fn(EnrollmentSchedule $s): bool => !$s->is_makeup)->values();
+        $makeupSchedules = $enrollment->schedules->filter(fn(EnrollmentSchedule $s): bool => (bool) $s->is_makeup)->values();
+
+        $activeMakeupBySource = [];
+        foreach ($makeupSchedules as $makeup) {
+            if ($makeup->status === 'cancelled' || !$makeup->makeup_for_schedule_id || !$makeup->makeup_for_date) {
+                continue;
+            }
+            $key = $makeup->makeup_for_schedule_id . '|' . $makeup->makeup_for_date->toDateString();
+            $activeMakeupBySource[$key] = $makeup;
         }
 
-        return $enrollment->schedules->map(fn(EnrollmentSchedule $s) => $this->mapDbRowToOccurrence($enrollment, $s));
-    }
+        $regularRows = $this->shouldGenerateRecurringGrid($enrollment, $regularSchedules)
+            ? collect($this->generateRecurringOccurrences($enrollment, $regularSchedules))
+            : $regularSchedules->map(fn(EnrollmentSchedule $s) => $this->mapDbRowToOccurrence($enrollment, $s));
 
-    private function shouldGenerateRecurringGrid(Enrollment $enrollment): bool
-    {
-        if (! $enrollment->repeat_weekly || $enrollment->schedules->isEmpty()) {
-            return false;
-        }
+        $regularRows = $regularRows->map(function (array $row) use ($activeMakeupBySource): array {
+            $key = ($row['schedule_id'] ?? 0) . '|' . ($row['date_iso'] ?? '');
+            $linked = $activeMakeupBySource[$key] ?? null;
+            $row['makeup_schedule_id'] = $linked?->id;
+            $row['makeup_session_date'] = $linked?->session_date?->toDateString();
+            $row['makeup_time_slot'] = $linked?->time_slot;
+            $row['makeup_therapist_name'] = $linked?->therapist?->full_name;
 
-        return $enrollment->schedules->every(fn(EnrollmentSchedule $s) => $s->session_date === null);
+            return $row;
+        });
+
+        $makeupRows = $makeupSchedules->map(fn(EnrollmentSchedule $s) => $this->mapDbRowToOccurrence($enrollment, $s));
+
+        return $regularRows->concat($makeupRows)->values();
     }
 
     /**
+     * @param  Collection<int, EnrollmentSchedule>  $regularSchedules
+     */
+    private function shouldGenerateRecurringGrid(Enrollment $enrollment, Collection $regularSchedules): bool
+    {
+        if (!$enrollment->repeat_weekly || $regularSchedules->isEmpty()) {
+            return false;
+        }
+
+        return $regularSchedules->every(fn(EnrollmentSchedule $s) => $s->session_date === null);
+    }
+
+    /**
+     * @param  Collection<int, EnrollmentSchedule>  $regularSchedules
      * @return list<array<string, mixed>>
      */
-    private function generateRecurringOccurrences(Enrollment $enrollment): array
+    private function generateRecurringOccurrences(Enrollment $enrollment, Collection $regularSchedules): array
     {
-        $templates = $enrollment->schedules->sortBy(function (EnrollmentSchedule $s) {
+        $templates = $regularSchedules->sortBy(function (EnrollmentSchedule $s) {
             return [$this->dayOffsetFromMonday((string) $s->day), (string) $s->time_slot];
         })->values();
 
@@ -431,23 +463,30 @@ class ChildScheduleService
         $serviceName = $enrollment->service?->name ?? '—';
 
         return [
-            'schedule_id'      => $schedule->id,
-            'enrollment_id'    => $enrollment->id,
-            'session_date'     => $sessionDate->copy(),
-            'date_iso'         => $sessionDate->toDateString(),
-            'day_label'        => $sessionDate->format('l'),
-            'time_slot'        => (string) $schedule->time_slot,
-            'branch_name'      => $branchName,
-            'therapist_name'   => $therapistName,
-            'therapist_id'     => $schedule->therapist_id ?? $enrollment->therapist_id,
-            'service_name'     => $serviceName,
-            'service_id'       => $enrollment->service_id,
-            'status'           => (string) $schedule->status,
-            'status_label'     => $this->statusLabel((string) $schedule->status),
-            'badge_class'      => $this->statusBadgeClass((string) $schedule->status),
+            'schedule_id' => $schedule->id,
+            'enrollment_id' => $enrollment->id,
+            'session_date' => $sessionDate->copy(),
+            'date_iso' => $sessionDate->toDateString(),
+            'day_label' => $sessionDate->format('l'),
+            'time_slot' => (string) $schedule->time_slot,
+            'branch_name' => $branchName,
+            'therapist_name' => $therapistName,
+            'therapist_id' => $schedule->therapist_id ?? $enrollment->therapist_id,
+            'service_name' => $serviceName,
+            'service_id' => $enrollment->service_id,
+            'status' => (string) $schedule->status,
+            'status_label' => $this->statusLabel((string) $schedule->status),
+            'badge_class' => $this->statusBadgeClass((string) $schedule->status),
             'enrollment_label' => 'Enrollment #' . $enrollment->id,
-            'notes'            => $schedule->session_notes,
-            'sort_rank'        => $this->sortRank($sessionDate, (string) $schedule->status),
+            'notes' => $schedule->session_notes,
+            'is_makeup' => (bool) $schedule->is_makeup,
+            'makeup_for_schedule_id' => $schedule->makeup_for_schedule_id,
+            'makeup_for_date' => $schedule->makeup_for_date?->toDateString(),
+            'makeup_schedule_id' => null,
+            'makeup_session_date' => null,
+            'makeup_time_slot' => null,
+            'makeup_therapist_name' => null,
+            'sort_rank' => $this->sortRank($sessionDate, (string) $schedule->status),
         ];
     }
 
@@ -533,7 +572,7 @@ class ChildScheduleService
     private function sessionStartTimestamp(array $row): int
     {
         $sessionDate = $row['session_date'] ?? null;
-        if (! $sessionDate instanceof Carbon) {
+        if (!$sessionDate instanceof Carbon) {
             return 0;
         }
 
@@ -566,6 +605,7 @@ class ChildScheduleService
     private function statusLabel(string $status): string
     {
         return match ($status) {
+            'cancelled' => 'Rescheduled',
             'no_show' => 'No Show',
             default => ucfirst(str_replace('_', ' ', $status)),
         };

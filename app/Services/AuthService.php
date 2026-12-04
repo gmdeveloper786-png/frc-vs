@@ -25,7 +25,8 @@ class AuthService
         $user = $this->userRepository->create([
             'full_name' => $data['full_name'],
             'father_name' => $data['father_name'] ?? null,
-            'email' => $data['email'],
+            'email' => filled($data['email'] ?? null) ? trim((string) $data['email']) : null,
+            'nic' => trim((string) $data['nic']),
             'password' => Hash::make($data['password']),
             'role_id' => $childRole->id,
             'age' => $data['age'] ?? null,
@@ -55,7 +56,7 @@ class AuthService
 
     public function login(string $email, string $password): array
     {
-        $user = $this->userRepository->findByEmail($email);
+        $user = $this->userRepository->findByEmailOrNic($email);
 
         if (! $user || ! Hash::check($password, $user->password)) {
             throw ValidationException::withMessages([

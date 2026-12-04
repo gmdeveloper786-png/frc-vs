@@ -42,7 +42,7 @@
             ['label' => "Today's Sessions", 'value' => $stats['today_sessions'], 'icon' => 'fa-clock', 'tone' => 'navy', 'href' => $todaySessionsUrl],
             ['label' => 'Upcoming Sessions', 'value' => $stats['upcoming_sessions'], 'icon' => 'fa-calendar-week', 'tone' => 'teal', 'hint' => 'Next 7 days', 'href' => $upcomingSessionsUrl],
             ['label' => 'Completed Sessions', 'value' => $stats['completed_sessions'], 'icon' => 'fa-flag-checkered', 'tone' => 'navy', 'href' => route('therapist.sessions.index', ['status' => 'completed'])],
-            ['label' => 'Cancelled Sessions', 'value' => $stats['cancelled_sessions'], 'icon' => 'fa-ban', 'tone' => 'teal', 'href' => route('therapist.sessions.index', ['status' => 'cancelled'])],
+            ['label' => 'Rescheduled Sessions', 'value' => $stats['cancelled_sessions'], 'icon' => 'fa-calendar-day', 'tone' => 'teal', 'href' => route('therapist.sessions.index', ['status' => 'cancelled'])],
             ['label' => 'Assigned Children', 'value' => $stats['assigned_children'], 'icon' => 'fa-children', 'tone' => 'navy', 'href' => route('therapist.children.index')],
         ] as $card)
             <div class="col-12 col-sm-6 col-xl-4">
@@ -160,10 +160,15 @@
                                             <span class="text-muted">—</span>
                                         @endif
                                     </div>
-                                    <div class="therapist-dashboard-session-meta">{{ $row['time_slot'] }} · {{ $row['service_name'] }}</div>
+                                    <div class="therapist-dashboard-session-meta">
+                                        {{ $row['time_slot'] }} · {{ $row['service_name'] }}
+                                        @if(! empty($sch->is_makeup))
+                                            <span class="badge-status badge-approved ms-1" style="font-size:10px;padding:2px 6px;">Makeup</span>
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="therapist-dashboard-session-actions">
-                                    <span class="badge-status {{ $sb }}">{{ ucfirst(str_replace('_', ' ', $occStatus)) }}</span>
+                                    <span class="badge-status {{ $sb }}">{{ $occStatus === 'cancelled' ? 'Rescheduled' : ucfirst(str_replace('_', ' ', $occStatus)) }}</span>
                                     @if($firstSessionChildId > 0)
                                         <a href="{{ route('therapist.children.show', $firstSessionChildId) }}" class="btn-outline-teal btn-sm-frc">Child</a>
                                     @endif

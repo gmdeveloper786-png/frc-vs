@@ -15,6 +15,9 @@ class EnrollmentSchedule extends Model
         'time_slot',
         'session_date',
         'status',
+        'is_makeup',
+        'makeup_for_schedule_id',
+        'makeup_for_date',
         'session_notes',
         'started_at',
         'started_by',
@@ -28,6 +31,8 @@ class EnrollmentSchedule extends Model
 
     protected $casts = [
         'session_date' => 'date',
+        'is_makeup' => 'boolean',
+        'makeup_for_date' => 'date',
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
         'cancelled_at' => 'datetime',
@@ -63,14 +68,14 @@ class EnrollmentSchedule extends Model
         return $this->belongsTo(User::class, 'cancelled_by');
     }
 
+    public function makeupForSchedule(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'makeup_for_schedule_id');
+    }
+
     public function dailyProgressNotes(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(SessionDailyProgressNote::class);
-    }
-
-    public function progressNotes(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(ProgressNote::class);
     }
 
     public function occurrences(): \Illuminate\Database\Eloquent\Relations\HasMany

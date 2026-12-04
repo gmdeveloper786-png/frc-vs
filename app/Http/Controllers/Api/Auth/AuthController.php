@@ -7,15 +7,23 @@ use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterChildRequest;
 use App\Http\Resources\UserResource;
 use App\Services\AuthService;
+use App\Services\SettingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AuthController extends Controller
 {
-    public function __construct(private readonly AuthService $authService) {}
+    public function __construct(
+        private readonly AuthService $authService,
+        private readonly SettingService $settings,
+    ) {}
 
     public function register(RegisterChildRequest $request): JsonResponse
     {
+        if (! $this->settings->childRegistrationEnabled()) {
+            abort(403, 'New child registration is currently disabled.');
+        }
+
         $user = $this->authService->registerChild($request->validated());
 
         return response()->json([
