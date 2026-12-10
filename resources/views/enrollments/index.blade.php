@@ -84,7 +84,7 @@
                 <select name="status" class="form-control">
                     <option value="">All Enrollment Status</option>
                     @foreach(['draft','pending_super_admin_approval','rejected','active','completed','cancelled'] as $s)
-                        <option value="{{ $s }}" {{ request('status') == $s ? 'selected' : '' }}>{{ ucfirst(str_replace('_',' ',$s)) }}</option>
+                        <option value="{{ $s }}" {{ request('status') == $s ? 'selected' : '' }}>{{ \App\Models\Enrollment::labelForStatus($s) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -181,7 +181,7 @@
                             <td style="color:var(--danger); white-space:nowrap;">{{ frc_pkr($e->remaining_amount ?? 0) }}</td>
                             <td style="white-space:nowrap;"><span class="badge-status badge-{{ $e->payment_status }}">{{
                                                                 \App\Models\Payment::labelForEnrollmentPaymentStatus($e->payment_status) ?? '—' }}</span></td>
-                            <td style="white-space:nowrap;"><span class="badge-status badge-{{ $e->status }}">{{ ucfirst(str_replace('_',' ',$e->status)) }}</span></td>
+                            <td style="white-space:nowrap;"><span class="badge-status badge-{{ $e->status }}">{{ \App\Models\Enrollment::labelForStatus($e->status) }}</span></td>
                             <td>
                                 <div style="display:flex;gap:6px;">
                                     <a href="{{ route('enrollments.show', $e->id) }}" class="btn-outline-teal" style="font-size:12px;padding:4px 10px;"><i class="fa-solid fa-eye"></i></a>

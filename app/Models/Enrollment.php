@@ -20,6 +20,15 @@ class Enrollment extends Model
 
     public const ZAKAT_SYED = 'syed';
 
+    public static function labelForStatus(?string $status): string
+    {
+        return match ($status) {
+            'pending_super_admin_approval' => 'Pending Discount Approval',
+            null, ''                       => '—',
+            default                        => ucfirst(str_replace('_', ' ', $status)),
+        };
+    }
+
     protected $fillable = [
         'child_id',
         'enrollment_group_id',

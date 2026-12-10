@@ -13,7 +13,7 @@ class EnrollmentPolicy
 
     public function before(User $user, string $ability): ?bool
     {
-        if ($user->isSuperAdmin()) {
+        if ($user->isSuperAdmin() && ! in_array($ability, ['approve', 'reject'], true)) {
             return true;
         }
 
@@ -65,7 +65,15 @@ class EnrollmentPolicy
     public function approve(User $user, Enrollment $enrollment): bool
     {
         if ($enrollment->status === 'pending_super_admin_approval') {
+            if ($user->isSuperAdmin()) {
+                return false;
+            }
+
             return $user->hasPermission('approve_high_discount');
+        }
+
+        if ($user->isSuperAdmin()) {
+            return true;
         }
 
         return $user->hasPermission('manage_enrollments')
@@ -75,7 +83,15 @@ class EnrollmentPolicy
     public function reject(User $user, Enrollment $enrollment): bool
     {
         if ($enrollment->status === 'pending_super_admin_approval') {
+            if ($user->isSuperAdmin()) {
+                return false;
+            }
+
             return $user->hasPermission('approve_high_discount');
+        }
+
+        if ($user->isSuperAdmin()) {
+            return true;
         }
 
         return $user->hasPermission('manage_enrollments')

@@ -120,12 +120,12 @@
                     <label>Status</label>
                     @if($lockedPendingSuperAdmin)
                         <input type="hidden" name="status" value="pending_super_admin_approval">
-                        <input type="text" class="form-control" value="Pending super admin approval" disabled style="background:var(--bg-light);">
-                        <p class="text-muted small mb-0 mt-1">Only Super Admin can change this status. You can still update schedule and fees.</p>
+                        <input type="text" class="form-control" value="{{ \App\Models\Enrollment::labelForStatus('pending_super_admin_approval') }}" disabled style="background:var(--bg-light);">
+                        <p class="text-muted small mb-0 mt-1">Pending high-discount approval. Lowering the discount below the threshold will activate the enrollment.</p>
                     @else
                         <select name="status" class="form-control">
                             @foreach($statusOptions as $st)
-                                <option value="{{ $st }}" {{ old('status', $enrollment->status) === $st ? 'selected' : '' }}>{{ ucfirst(str_replace('_', ' ', $st)) }}</option>
+                                <option value="{{ $st }}" {{ old('status', $enrollment->status) === $st ? 'selected' : '' }}>{{ \App\Models\Enrollment::labelForStatus($st) }}</option>
                             @endforeach
                         </select>
                     @endif

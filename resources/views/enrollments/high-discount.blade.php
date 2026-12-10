@@ -91,6 +91,9 @@
 @endpush
 
 @section('content')
+@php
+    $canActionHighDiscount = ! auth()->user()?->isSuperAdmin() && auth()->user()?->hasPermission('approve_high_discount');
+@endphp
 <div class="card-frc card-frc--list-page">
     <div class="card-header-frc">
         <h6 class="card-title-frc"><i class="fa-solid fa-percent me-2" style="color:var(--warning);"></i>Pending High Discount Approvals ({{ $enrollments->total() }})</h6>
@@ -117,7 +120,9 @@
                         <th style="white-space:nowrap;">Final Total</th>
                         <th>Reason</th>
                         <th>Document</th>
-                        <th>Actions</th>
+                        @if($canActionHighDiscount)
+                            <th>Actions</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -174,20 +179,22 @@
                                     <span style="color:var(--text-muted);font-size:12px;">None</span>
                                 @endif
                             </td>
-                            <td>
-                                <div class="high-discount-actions">
-                                    <form action="{{ route('enrollments.approve', $e->id) }}" method="POST">
-                                        @csrf
-                                        <button type="submit" class="hd-action-btn hd-action-btn--approve" data-confirm="Approve this high discount enrollment?">
-                                            <i class="fa-solid fa-check"></i> Approve
+                            @if($canActionHighDiscount)
+                                <td>
+                                    <div class="high-discount-actions">
+                                        <form action="{{ route('enrollments.approve', $e->id) }}" method="POST">
+                                            @csrf
+                                            <button type="submit" class="hd-action-btn hd-action-btn--approve" data-confirm="Approve this high discount enrollment?">
+                                                <i class="fa-solid fa-check"></i> Approve
+                                            </button>
+                                        </form>
+                                        <button type="button" class="hd-action-btn hd-action-btn--reject btn-reject-{{ $e->id }}"
+                                            data-bs-toggle="modal" data-bs-target="#rejectModal{{ $e->id }}">
+                                            <i class="fa-solid fa-xmark"></i> Reject
                                         </button>
-                                    </form>
-                                    <button type="button" class="hd-action-btn hd-action-btn--reject btn-reject-{{ $e->id }}"
-                                        data-bs-toggle="modal" data-bs-target="#rejectModal{{ $e->id }}">
-                                        <i class="fa-solid fa-xmark"></i> Reject
-                                    </button>
-                                </div>
-                            </td>
+                                    </div>
+                                </td>
+                            @endif
                         </tr>
                     @endforeach
                 </tbody>
@@ -226,6 +233,7 @@
 @endforeach
 
 {{-- Reject Modals --}}
+@if($canActionHighDiscount)
 @foreach($enrollments as $e)
 <div class="modal fade" id="rejectModal{{ $e->id }}" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
@@ -249,4 +257,5 @@
     </div>
 </div>
 @endforeach
+@endif
 @endsection

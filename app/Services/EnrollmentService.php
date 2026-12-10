@@ -100,7 +100,7 @@ class EnrollmentService
                 'remaining_amount'    => number_format((float) ($e->remaining_amount ?? 0), 2, '.', ''),
                 'payment_status'      => \App\Models\Payment::labelForEnrollmentPaymentStatus($e->payment_status) ?? '—',
                 'zakat_eligibility'   => $zakatLabel,
-                'status'              => ucfirst(str_replace('_', ' ', (string) $e->status)),
+                'status'              => Enrollment::labelForStatus($e->status),
                 'approved_by'         => $e->approvedBy?->full_name ?? '—',
                 'approved_at'         => $e->approved_at?->format('d M Y, h:i A') ?? '—',
                 'rejected_by'         => $e->rejectedBy?->full_name ?? '—',
@@ -309,7 +309,8 @@ class EnrollmentService
             (float) ($data['discount_percentage'] ?? 0),
         );
 
-        $isHighDiscount = $this->feeCalc->isHighDiscount((float) ($data['discount_percentage'] ?? 0));
+        $discountPct = (float) ($data['discount_percentage'] ?? 0);
+        $isHighDiscount = $this->feeCalc->isHighDiscount($discountPct);
 
         if ($isHighDiscount && empty($data['discount_reason'])) {
             throw ValidationException::withMessages([
@@ -319,10 +320,16 @@ class EnrollmentService
 
         $oldDiscountFile = $enrollment->discount_file;
         $newDiscountFile = null;
+        $shouldRemoveOldFile = false;
         $discountFilePath = $oldDiscountFile;
-        if ($discountFile) {
+
+        if ($discountPct <= 0) {
+            $discountFilePath = null;
+            $shouldRemoveOldFile = (bool) $oldDiscountFile;
+        } elseif ($discountFile) {
             $newDiscountFile = $this->secureFiles->store($discountFile, 'enrollments/discount-files');
             $discountFilePath = $newDiscountFile;
+            $shouldRemoveOldFile = (bool) $oldDiscountFile;
         }
 
         $scheduleData = array_map(fn($s) => [
@@ -341,6 +348,7 @@ class EnrollmentService
                 $childId,
                 $totals,
                 $totalSessions,
+                $discountPct,
                 $isHighDiscount,
                 $data,
                 $discountFilePath,
@@ -376,7 +384,12 @@ class EnrollmentService
                     ]);
                 }
 
-                $status = $isHighDiscount ? 'pending_super_admin_approval' : ($data['status'] ?? $lockedEnrollment->status);
+                if ($isHighDiscount) {
+                    $status = 'pending_super_admin_approval';
+                } else {
+                    $requestedStatus = ! empty($data['status']) ? (string) $data['status'] : (string) $lockedEnrollment->status;
+                    $status = $requestedStatus === 'pending_super_admin_approval' ? 'active' : $requestedStatus;
+                }
 
                 $enrollmentData = [
                     'child_id'             => $childId,
@@ -386,14 +399,14 @@ class EnrollmentService
                     'price_per_session'    => $data['price_per_session'],
                     'total_sessions'       => $totalSessions,
                     'subtotal'             => $totals['subtotal'],
-                    'discount_percentage'  => $data['discount_percentage'] ?? 0,
+                    'discount_percentage'  => $discountPct,
                     'discount_amount'      => $totals['discount_amount'],
                     'final_total'          => $totals['final_total'],
                     'repeat_weekly'        => $data['repeat_weekly'] ?? false,
                     'schedule_start_date'  => $data['schedule_start_date'],
                     'duration_value'       => $data['duration_value'] ?? null,
                     'duration_unit'        => $data['duration_unit'] ?? null,
-                    'discount_reason'      => $data['discount_reason'] ?? null,
+                    'discount_reason'      => $discountPct > 0 ? ($data['discount_reason'] ?? null) : null,
                     'discount_file'        => $discountFilePath,
                     'zakat_eligibility'    => $data['zakat_eligibility'],
                     'status'               => $status,
@@ -413,7 +426,7 @@ class EnrollmentService
             throw $e;
         }
 
-        if ($newDiscountFile !== null && $oldDiscountFile) {
+        if ($shouldRemoveOldFile && $oldDiscountFile) {
             $this->secureFiles->delete($oldDiscountFile);
         }
 

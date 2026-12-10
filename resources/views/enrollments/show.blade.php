@@ -73,7 +73,7 @@
                 <tr><td style="color:var(--text-muted);padding:6px 0;">Final Payable Amount</td><td style="font-weight:700;color:var(--navy);">{{ frc_pkr($enrollment->final_total) }}</td></tr>
                 <tr><td style="color:var(--text-muted);padding:6px 0;">Paid</td><td style="color:var(--success);font-weight:600;">{{ frc_pkr($enrollment->paid_amount) }}</td></tr>
                 <tr><td style="color:var(--text-muted);padding:6px 0;">Remaining</td><td style="color:var(--danger);font-weight:600;">{{ frc_pkr($enrollment->remaining_amount) }}</td></tr>
-                <tr><td style="color:var(--text-muted);padding:6px 0;">Status</td><td><span class="badge-status badge-{{ $enrollment->status }}">{{ ucfirst(str_replace('_',' ',$enrollment->status)) }}</span></td></tr>
+                <tr><td style="color:var(--text-muted);padding:6px 0;">Status</td><td><span class="badge-status badge-{{ $enrollment->status }}">{{ \App\Models\Enrollment::labelForStatus($enrollment->status) }}</span></td></tr>
                 <tr><td style="color:var(--text-muted);padding:6px 0;">Payment</td><td><span class="badge-status badge-{{ $enrollment->payment_status }}">{{ ucfirst(str_replace('_',' ',$enrollment->payment_status)) }}</span></td></tr>
             </table>
         </div>
@@ -95,9 +95,9 @@
                 @php
                     $hdStatus = match (true) {
                         $enrollment->status === 'rejected' => 'Rejected',
-                        $enrollment->status === 'pending_super_admin_approval' => 'Pending super admin approval',
+                        $enrollment->status === 'pending_super_admin_approval' => 'Pending Discount Approval',
                         in_array($enrollment->status, ['approved', 'active', 'completed'], true) => 'Approved',
-                        default => ucfirst(str_replace('_', ' ', $enrollment->status)),
+                        default => \App\Models\Enrollment::labelForStatus($enrollment->status),
                     };
                 @endphp
                 <table class="enrollment-detail-kv">
