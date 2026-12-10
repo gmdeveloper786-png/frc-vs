@@ -25,10 +25,10 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('enrollment_schedules', function (Blueprint $table): void {
+            $table->dropForeign(['makeup_for_schedule_id']);
             $table->dropIndex('idx_es_makeup_source');
             $table->dropIndex('idx_es_therapist_session_date_slot');
-            $table->dropConstrainedForeignId('makeup_for_schedule_id');
-            $table->dropColumn(['is_makeup', 'makeup_for_date']);
+            $table->dropColumn(['is_makeup', 'makeup_for_schedule_id', 'makeup_for_date']);
         });
     }
 };
