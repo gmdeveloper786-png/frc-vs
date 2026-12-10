@@ -22,6 +22,33 @@ class BranchService
         return $paginator->withQueryString();
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getExportRows(array $filters = []): array
+    {
+        $items = $this->repository->getAllForExport($filters);
+        $rows = [];
+
+        foreach ($items->values() as $index => $b) {
+            $rows[] = [
+                'seq'        => $index + 1,
+                'id'         => $b->id,
+                'name'       => $b->name,
+                'city'       => $b->city ?: '—',
+                'phone'      => $b->phone ?: '—',
+                'address'    => $b->address ?: '—',
+                'status'     => ucfirst((string) $b->status),
+                'created_by' => $b->createdBy?->full_name ?? '—',
+                'created_at' => $b->created_at?->format('d M Y, h:i A') ?? '—',
+                'updated_by' => $b->updatedBy?->full_name ?? '—',
+                'updated_at' => $b->updated_at?->format('d M Y, h:i A') ?? '—',
+            ];
+        }
+
+        return $rows;
+    }
+
     public function getPublished(): Collection
     {
         return $this->repository->getPublished();

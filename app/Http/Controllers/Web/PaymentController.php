@@ -20,6 +20,7 @@ use Illuminate\Http\Response;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PaymentController extends Controller
 {
@@ -31,6 +32,112 @@ class PaymentController extends Controller
     ) {}
 
     public function index(Request $request): View
+    {
+        $filters = $this->validatedPaymentFilters($request);
+        $payments = $this->paymentService->getAll($filters);
+        $branches = StaffBranchScope::publishedBranchesFor($request->user());
+
+        return view('payments.index', compact('payments', 'branches'));
+    }
+
+    public function export(Request $request, string $format): StreamedResponse|Response
+    {
+        $rows = $this->paymentService->getExportRows($this->validatedPaymentFilters($request));
+        $dateSuffix = now()->format('Y-m-d');
+
+        if ($format === 'csv') {
+            return response()->streamDownload(function () use ($rows): void {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
+                fputcsv($out, ['sep=,']);
+                fputcsv($out, ['Payments Full Directory Export', '', 'Generated', now()->format('d M Y, h:i A'), 'Total', count($rows)]);
+                fputcsv($out, [
+                    '#',
+                    'Payment ID',
+                    'Receipt #',
+                    'Enrollment #',
+                    'Child Name',
+                    'GR Number',
+                    'Child NIC',
+                    'Child Phone',
+                    'Branch',
+                    'Service',
+                    'Therapist',
+                    'Enrollment Total Fee',
+                    'Enrollment Paid',
+                    'Enrollment Remaining',
+                    'Enrollment Payment Status',
+                    'Payment Amount',
+                    'Payment Method',
+                    'Transaction Reference',
+                    'Payment Date',
+                    'Verification Status',
+                    'Submitted By Role',
+                    'Received By',
+                    'Verified By',
+                    'Verified At',
+                    'Notes',
+                    'Rejection Reason',
+                    'Slip Uploaded',
+                    'Recorded At',
+                ]);
+
+                foreach ($rows as $r) {
+                    fputcsv($out, [
+                        $r['seq'],
+                        $r['id'],
+                        $r['receipt_number'],
+                        $r['enrollment_id'],
+                        $r['child_name'],
+                        $r['gr_number'],
+                        $r['child_nic'],
+                        $r['child_phone'],
+                        $r['branch'],
+                        $r['service'],
+                        $r['therapist'],
+                        $r['enrollment_total'],
+                        $r['enrollment_paid'],
+                        $r['enrollment_remaining'],
+                        $r['enrollment_payment_status'],
+                        $r['amount'],
+                        $r['payment_method'],
+                        $r['transaction_reference'],
+                        $r['payment_date'],
+                        $r['verification_status'],
+                        $r['submitted_by_role'],
+                        $r['received_by'],
+                        $r['verified_by'],
+                        $r['verified_at'],
+                        $r['notes'],
+                        $r['rejection_reason'],
+                        $r['has_slip'],
+                        $r['created_at'],
+                    ]);
+                }
+                fclose($out);
+            }, "payments-export-{$dateSuffix}.csv", [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+            ]);
+        }
+
+        $pdf = Pdf::loadView('payments.export-pdf', compact('rows'))
+            ->setPaper('a4', 'landscape')
+            ->setOption('isRemoteEnabled', false);
+
+        return $pdf->stream("payments-export-{$dateSuffix}.pdf");
+    }
+
+    public function print(Request $request): View
+    {
+        $rows = $this->paymentService->getExportRows($this->validatedPaymentFilters($request));
+
+        return view('payments.print', compact('rows'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validatedPaymentFilters(Request $request): array
     {
         $validated = $request->validate([
             'status'                    => ['nullable', 'string', 'max:50'],
@@ -44,11 +151,7 @@ class PaymentController extends Controller
             'search'                    => ['nullable', 'string', 'max:120'],
         ]);
 
-        $filters = StaffBranchScope::paymentFiltersForStaff($request->user(), $validated);
-        $payments = $this->paymentService->getAll($filters);
-        $branches = StaffBranchScope::publishedBranchesFor($request->user());
-
-        return view('payments.index', compact('payments', 'branches'));
+        return StaffBranchScope::paymentFiltersForStaff($request->user(), $validated);
     }
 
     public function pendingVerification(Request $request): View

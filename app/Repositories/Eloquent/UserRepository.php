@@ -56,7 +56,24 @@ class UserRepository implements UserRepositoryInterface
     public function getChildren(array $filters = [], int $perPage = 15, ?User $viewer = null): LengthAwarePaginator
     {
         /** @var LengthAwarePaginatorConcrete $paginator */
-        $paginator = User::with(['role', 'disabilities', 'branch'])
+        $paginator = $this->childrenFilteredQuery($filters, $viewer)
+            ->latest()
+            ->paginate($perPage);
+
+        return $paginator->withQueryString();
+    }
+
+    public function getChildrenForExport(array $filters = [], ?User $viewer = null): Collection
+    {
+        return $this->childrenFilteredQuery($filters, $viewer)
+            ->with(['approvedBy:id,full_name', 'rejectedBy:id,full_name'])
+            ->latest()
+            ->get();
+    }
+
+    private function childrenFilteredQuery(array $filters = [], ?User $viewer = null): \Illuminate\Database\Eloquent\Builder
+    {
+        return User::with(['role', 'disabilities', 'branch'])
             ->withCount(['enrollments', 'childAssessments'])
             ->children()
             ->when($viewer, fn ($q) => $q->visibleToStaff($viewer))
@@ -72,11 +89,7 @@ class UserRepository implements UserRepositoryInterface
             ->when(($filters['has_assessments'] ?? '') === 'yes', fn ($q) => $q->has('childAssessments'))
             ->when(($filters['has_assessments'] ?? '') === 'no', fn ($q) => $q->doesntHave('childAssessments'))
             ->when(($filters['has_enrollments'] ?? '') === 'yes', fn ($q) => $q->has('enrollments'))
-            ->when(($filters['has_enrollments'] ?? '') === 'no', fn ($q) => $q->doesntHave('enrollments'))
-            ->latest()
-            ->paginate($perPage);
-
-        return $paginator->withQueryString();
+            ->when(($filters['has_enrollments'] ?? '') === 'no', fn ($q) => $q->doesntHave('enrollments'));
     }
 
     public function getApprovedChildren(): Collection

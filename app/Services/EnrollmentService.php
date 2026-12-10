@@ -29,6 +29,93 @@ class EnrollmentService
         return $paginator->withQueryString();
     }
 
+    /**
+     * Build flat, export-ready rows for all enrollments matching the given filters.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getExportRows(array $filters = []): array
+    {
+        $enrollments = $this->repository->getAllForExport($filters);
+        $rows = [];
+
+        foreach ($enrollments->values() as $index => $e) {
+            $schedulesList = $e->schedules
+                ->map(function ($s): string {
+                    $dayOrDate = $s->session_date
+                        ? \Carbon\Carbon::parse($s->session_date)->format('d M Y')
+                        : ucfirst((string) $s->day);
+                    $slot = $s->time_slot ?: '—';
+                    if (preg_match('/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/', (string) $slot, $m)) {
+                        $t1 = strtotime($m[1]);
+                        $t2 = strtotime($m[2]);
+                        if ($t1 !== false && $t2 !== false) {
+                            $slot = date('g:i A', $t1) . ' - ' . date('g:i A', $t2);
+                        }
+                    } elseif ($slot !== '—') {
+                        $t = strtotime((string) $slot);
+                        if ($t !== false) {
+                            $slot = date('g:i A', $t);
+                        }
+                    }
+
+                    return $dayOrDate . ' (' . $slot . ')';
+                })
+                ->implode(', ');
+
+            $zakatLabel = match ($e->zakat_eligibility) {
+                Enrollment::ZAKAT_ELIGIBLE => 'Eligible for Zakat',
+                Enrollment::ZAKAT_NOT_ELIGIBLE => 'Not Eligible',
+                Enrollment::ZAKAT_SYED => 'Syed',
+                default => $e->zakat_eligibility ? ucfirst(str_replace('_', ' ', (string) $e->zakat_eligibility)) : '—',
+            };
+
+            $duration = ($e->duration_value && $e->duration_unit)
+                ? $e->duration_value . ' ' . ucfirst((string) $e->duration_unit)
+                : '—';
+
+            $rows[] = [
+                'seq'                 => $index + 1,
+                'id'                  => $e->id,
+                'start_date'          => ($e->schedule_start_date ?? $e->created_at)?->format('d M Y') ?? '—',
+                'child_name'          => $e->child?->full_name ?? '—',
+                'gr_number'           => $e->child?->gr_number ?? '—',
+                'child_cnic'          => $e->child?->nic ?? '—',
+                'child_phone'         => $e->child?->phone_number ?? '—',
+                'branch'              => $e->branch?->name ?? '—',
+                'therapist'           => $e->therapist?->full_name ?? '—',
+                'service'             => $e->service?->name ?? '—',
+                'group_id'            => $e->enrollment_group_id ?: '—',
+                'duration'            => $duration,
+                'repeat_weekly'       => $e->repeat_weekly ? 'Yes' : 'No',
+                'schedules'           => $schedulesList !== '' ? $schedulesList : '—',
+                'total_sessions'      => (int) ($e->total_sessions ?? 0),
+                'price_per_session'   => number_format((float) ($e->price_per_session ?? 0), 2, '.', ''),
+                'subtotal'            => number_format((float) ($e->subtotal ?? 0), 2, '.', ''),
+                'discount_percentage' => number_format((float) ($e->discount_percentage ?? 0), 2, '.', '') . '%',
+                'discount_amount'     => number_format((float) ($e->discount_amount ?? 0), 2, '.', ''),
+                'discount_reason'     => $e->discount_reason ?: '—',
+                'final_total'         => number_format((float) ($e->final_total ?? 0), 2, '.', ''),
+                'paid_amount'         => number_format((float) ($e->paid_amount ?? 0), 2, '.', ''),
+                'remaining_amount'    => number_format((float) ($e->remaining_amount ?? 0), 2, '.', ''),
+                'payment_status'      => \App\Models\Payment::labelForEnrollmentPaymentStatus($e->payment_status) ?? '—',
+                'zakat_eligibility'   => $zakatLabel,
+                'status'              => ucfirst(str_replace('_', ' ', (string) $e->status)),
+                'approved_by'         => $e->approvedBy?->full_name ?? '—',
+                'approved_at'         => $e->approved_at?->format('d M Y, h:i A') ?? '—',
+                'rejected_by'         => $e->rejectedBy?->full_name ?? '—',
+                'rejected_at'         => $e->rejected_at?->format('d M Y, h:i A') ?? '—',
+                'rejection_reason'    => $e->rejection_reason ?: '—',
+                'created_by'          => $e->createdBy?->full_name ?? '—',
+                'created_at'          => $e->created_at?->format('d M Y, h:i A') ?? '—',
+                'updated_by'          => $e->updatedBy?->full_name ?? '—',
+                'updated_at'          => $e->updated_at?->format('d M Y, h:i A') ?? '—',
+            ];
+        }
+
+        return $rows;
+    }
+
     public function getForChild(int $childId): Collection
     {
         return $this->repository->getForChild($childId);

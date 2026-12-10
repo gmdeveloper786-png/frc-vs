@@ -148,7 +148,7 @@
                     <dt class="col-sm-4 text-muted mb-2">Started</dt>
                     <dd class="col-sm-8 mb-2">
                         @if(!empty($occurrenceDetail['started_at']))
-                            {{ \Illuminate\Support\Carbon::parse($occurrenceDetail['started_at'])->timezone(config('app.timezone'))->format('d M Y, H:i') }}
+                            {{ \Illuminate\Support\Carbon::parse($occurrenceDetail['started_at'])->timezone(config('app.timezone'))->format('d M Y, h:i A') }}
                             @if(!empty($occurrenceDetail['started_by_name']))
                                 <span class="text-muted"> — {{ $occurrenceDetail['started_by_name'] }}</span>
                             @endif
@@ -159,7 +159,7 @@
                     <dt class="col-sm-4 text-muted mb-2">Completed</dt>
                     <dd class="col-sm-8 mb-2">
                         @if(!empty($occurrenceDetail['completed_at']))
-                            {{ \Illuminate\Support\Carbon::parse($occurrenceDetail['completed_at'])->timezone(config('app.timezone'))->format('d M Y, H:i') }}
+                            {{ \Illuminate\Support\Carbon::parse($occurrenceDetail['completed_at'])->timezone(config('app.timezone'))->format('d M Y, h:i A') }}
                             @if(!empty($occurrenceDetail['completed_by_name']))
                                 <span class="text-muted"> — {{ $occurrenceDetail['completed_by_name'] }}</span>
                             @endif
@@ -170,7 +170,7 @@
                     <dt class="col-sm-4 text-muted mb-2">Rescheduled</dt>
                     <dd class="col-sm-8 mb-2">
                         @if(!empty($occurrenceDetail['cancelled_at']))
-                            {{ \Illuminate\Support\Carbon::parse($occurrenceDetail['cancelled_at'])->timezone(config('app.timezone'))->format('d M Y, H:i') }}
+                            {{ \Illuminate\Support\Carbon::parse($occurrenceDetail['cancelled_at'])->timezone(config('app.timezone'))->format('d M Y, h:i A') }}
                             @if(!empty($occurrenceDetail['cancelled_by_name']))
                                 <span class="text-muted"> — {{ $occurrenceDetail['cancelled_by_name'] }}</span>
                             @endif

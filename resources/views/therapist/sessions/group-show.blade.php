@@ -41,8 +41,7 @@
                     <dt class="col-sm-4 text-muted mb-2">Started</dt>
                     <dd class="col-sm-8 mb-2">
                         @if(! empty($first['started_at']))
-                        {{ \Illuminate\Support\Carbon::parse($first['started_at'])->timezone(config('app.timezone'))->format('d M Y,
-                        H:i') }}
+                        {{ \Illuminate\Support\Carbon::parse($first['started_at'])->timezone(config('app.timezone'))->format('d M Y, h:i A') }}
                         @if(! empty($first['started_by_name']))
                         <span class="text-muted"> — {{ $first['started_by_name'] }}</span>
                         @endif
@@ -53,8 +52,7 @@
                     <dt class="col-sm-4 text-muted mb-2">Completed</dt>
                     <dd class="col-sm-8 mb-2">
                         @if(! empty($first['completed_at']))
-                        {{ \Illuminate\Support\Carbon::parse($first['completed_at'])->timezone(config('app.timezone'))->format('d M Y,
-                        H:i') }}
+                        {{ \Illuminate\Support\Carbon::parse($first['completed_at'])->timezone(config('app.timezone'))->format('d M Y, h:i A') }}
                         @if(! empty($first['completed_by_name']))
                         <span class="text-muted"> — {{ $first['completed_by_name'] }}</span>
                         @endif
@@ -65,8 +63,7 @@
                     <dt class="col-sm-4 text-muted mb-2">Rescheduled</dt>
                     <dd class="col-sm-8 mb-2">
                         @if(! empty($first['cancelled_at']))
-                        {{ \Illuminate\Support\Carbon::parse($first['cancelled_at'])->timezone(config('app.timezone'))->format('d M Y,
-                        H:i') }}
+                        {{ \Illuminate\Support\Carbon::parse($first['cancelled_at'])->timezone(config('app.timezone'))->format('d M Y, h:i A') }}
                         @if(! empty($first['cancelled_by_name']))
                         <span class="text-muted"> — {{ $first['cancelled_by_name'] }}</span>
                         @endif

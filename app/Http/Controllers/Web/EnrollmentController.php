@@ -19,10 +19,13 @@ use App\Repositories\Interfaces\UserRepositoryInterface;
 use App\Services\ChildScheduleService;
 use App\Services\EnrollmentService;
 use App\Services\SessionOccurrenceDetailService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EnrollmentController extends Controller
 {
@@ -35,6 +38,128 @@ class EnrollmentController extends Controller
     ) {}
 
     public function index(Request $request): View
+    {
+        $filters = $this->validatedFilters($request);
+
+        $enrollments = $this->service->getAll($filters);
+        $branches    = StaffBranchScope::publishedBranchesFor($request->user());
+        $services    = Service::published()->orderBy('name')->get();
+
+        return view('enrollments.index', compact('enrollments', 'branches', 'services'));
+    }
+
+    public function export(Request $request, string $format): StreamedResponse|Response
+    {
+        $rows = $this->service->getExportRows($this->validatedFilters($request));
+        $dateSuffix = now()->format('Y-m-d');
+
+        if ($format === 'csv') {
+            return response()->streamDownload(function () use ($rows): void {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
+                fputcsv($out, ['sep=,']);
+                fputcsv($out, ['Enrollments Full Directory Export', '', 'Generated', now()->format('d M Y, h:i A'), 'Total', count($rows)]);
+                fputcsv($out, [
+                    '#',
+                    'Enrollment ID',
+                    'Start Date',
+                    'Child Name',
+                    'GR Number',
+                    'Child NIC',
+                    'Child Phone',
+                    'Branch',
+                    'Therapist',
+                    'Service',
+                    'Group ID',
+                    'Duration',
+                    'Repeat Weekly',
+                    'Schedules',
+                    'Total Sessions',
+                    'Price / Session',
+                    'Subtotal',
+                    'Discount %',
+                    'Discount Amount',
+                    'Discount Reason',
+                    'Final Total',
+                    'Paid Amount',
+                    'Remaining Amount',
+                    'Payment Status',
+                    'Zakat Eligibility',
+                    'Status',
+                    'Approved By',
+                    'Approved At',
+                    'Rejected By',
+                    'Rejected At',
+                    'Rejection Reason',
+                    'Created By',
+                    'Created At',
+                    'Updated By',
+                    'Updated At',
+                ]);
+
+                foreach ($rows as $r) {
+                    fputcsv($out, [
+                        $r['seq'],
+                        $r['id'],
+                        $r['start_date'],
+                        $r['child_name'],
+                        $r['gr_number'],
+                        $r['child_cnic'],
+                        $r['child_phone'],
+                        $r['branch'],
+                        $r['therapist'],
+                        $r['service'],
+                        $r['group_id'],
+                        $r['duration'],
+                        $r['repeat_weekly'],
+                        $r['schedules'],
+                        $r['total_sessions'],
+                        $r['price_per_session'],
+                        $r['subtotal'],
+                        $r['discount_percentage'],
+                        $r['discount_amount'],
+                        $r['discount_reason'],
+                        $r['final_total'],
+                        $r['paid_amount'],
+                        $r['remaining_amount'],
+                        $r['payment_status'],
+                        $r['zakat_eligibility'],
+                        $r['status'],
+                        $r['approved_by'],
+                        $r['approved_at'],
+                        $r['rejected_by'],
+                        $r['rejected_at'],
+                        $r['rejection_reason'],
+                        $r['created_by'],
+                        $r['created_at'],
+                        $r['updated_by'],
+                        $r['updated_at'],
+                    ]);
+                }
+                fclose($out);
+            }, "enrollments-export-{$dateSuffix}.csv", [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+            ]);
+        }
+
+        $pdf = Pdf::loadView('enrollments.export-pdf', compact('rows'))
+            ->setPaper('a4', 'landscape')
+            ->setOption('isRemoteEnabled', false);
+
+        return $pdf->stream("enrollments-export-{$dateSuffix}.pdf");
+    }
+
+    public function print(Request $request): View
+    {
+        $rows = $this->service->getExportRows($this->validatedFilters($request));
+
+        return view('enrollments.print', compact('rows'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validatedFilters(Request $request): array
     {
         $filters = $request->validate([
             'status'         => ['nullable', 'string', 'max:50'],
@@ -50,11 +175,7 @@ class EnrollmentController extends Controller
             $filters['branch_id'] = $lockedBranch;
         }
 
-        $enrollments = $this->service->getAll($filters);
-        $branches    = StaffBranchScope::publishedBranchesFor($request->user());
-        $services    = Service::published()->orderBy('name')->get();
-
-        return view('enrollments.index', compact('enrollments', 'branches', 'services'));
+        return $filters;
     }
 
     public function pendingHighDiscount(Request $request): View

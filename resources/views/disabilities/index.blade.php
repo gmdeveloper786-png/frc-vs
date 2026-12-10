@@ -58,12 +58,29 @@
 @endpush
 
 @section('content')
+@php
+    $exportQuery = http_build_query(array_filter(
+        request()->only(['status', 'search']),
+        fn ($v) => $v !== null && $v !== ''
+    ));
+@endphp
 <div class="card-frc card-frc--list-page">
-    <div class="card-header-frc">
+    <div class="card-header-frc flex-wrap gap-2">
         <h6 class="card-title-frc"><i class="fa-solid fa-heart-pulse me-2" style="color:var(--teal);"></i>Present Complaints ({{ $disabilities->total() }})</h6>
-        <a href="{{ route('disabilities.create') }}" class="btn-teal btn-view-all" style="white-space:nowrap;">
-            <i class="fa-solid fa-plus"></i> Add Present Complaint
-        </a>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <a href="{{ route('disabilities.export', 'csv') . ($exportQuery ? '?' . $exportQuery : '') }}" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-file-csv me-1"></i> CSV
+            </a>
+            <a href="{{ route('disabilities.export', 'pdf') . ($exportQuery ? '?' . $exportQuery : '') }}" target="_blank" rel="noopener" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-file-pdf me-1"></i> PDF
+            </a>
+            <a href="{{ route('disabilities.print') . ($exportQuery ? '?' . $exportQuery : '') }}" target="_blank" rel="noopener" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-print me-1"></i> Print
+            </a>
+            <a href="{{ route('disabilities.create') }}" class="btn-teal btn-view-all" style="white-space:nowrap;">
+                <i class="fa-solid fa-plus"></i> Add Present Complaint
+            </a>
+        </div>
     </div>
 
     <form method="GET" class="p-3 border-bottom list-filters" style="border-color:var(--border-soft)!important;">

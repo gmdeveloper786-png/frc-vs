@@ -25,7 +25,33 @@ class PaymentRepository implements PaymentRepositoryInterface
     public function getAll(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         /** @var LengthAwarePaginatorConcrete $paginator */
-        $paginator = Payment::with(['child', 'enrollment.paidPayments', 'receivedBy', 'verifiedBy'])
+        $paginator = $this->filteredQuery($filters)
+            ->with(['child', 'enrollment.paidPayments', 'receivedBy', 'verifiedBy'])
+            ->latest()
+            ->paginate($perPage);
+
+        return $paginator->withQueryString();
+    }
+
+    public function getAllForExport(array $filters = []): Collection
+    {
+        return $this->filteredQuery($filters)
+            ->with([
+                'child:id,full_name,gr_number,nic,phone_number',
+                'enrollment:id,branch_id,service_id,therapist_id,final_total,paid_amount,remaining_amount,payment_status',
+                'enrollment.branch:id,name',
+                'enrollment.service:id,name',
+                'enrollment.therapist:id,full_name',
+                'receivedBy:id,full_name',
+                'verifiedBy:id,full_name',
+            ])
+            ->latest()
+            ->get();
+    }
+
+    private function filteredQuery(array $filters = [])
+    {
+        return Payment::query()
             ->when($this->verificationStatusFilter($filters), fn($q, $st) => $q->where('status', $st))
             ->when(!empty($filters['child_id']),       fn($q) => $q->where('child_id', $filters['child_id']))
             ->when(!empty($filters['enrollment_id']),  fn($q) => $q->where('enrollment_id', $filters['enrollment_id']))
@@ -41,11 +67,7 @@ class PaymentRepository implements PaymentRepositoryInterface
                 $like = frc_like_pattern((string) $filters['search']);
                 $q->where('receipt_number', 'like', $like)
                     ->orWhereHas('child', fn ($c) => $c->where('full_name', 'like', $like));
-            }))
-            ->latest()
-            ->paginate($perPage);
-
-        return $paginator->withQueryString();
+            }));
     }
 
     public function getForChild(int $childId): Collection

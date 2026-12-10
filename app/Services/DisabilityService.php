@@ -23,6 +23,30 @@ class DisabilityService
         return $paginator->withQueryString();
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getExportRows(array $filters = []): array
+    {
+        $items = $this->repository->getAllForExport($filters);
+        $rows = [];
+
+        foreach ($items->values() as $index => $d) {
+            $rows[] = [
+                'seq'        => $index + 1,
+                'id'         => $d->id,
+                'name'       => $d->name,
+                'status'     => ucfirst((string) $d->status),
+                'created_by' => $d->createdBy?->full_name ?? '—',
+                'created_at' => $d->created_at?->format('d M Y, h:i A') ?? '—',
+                'updated_by' => $d->updatedBy?->full_name ?? '—',
+                'updated_at' => $d->updated_at?->format('d M Y, h:i A') ?? '—',
+            ];
+        }
+
+        return $rows;
+    }
+
     public function getPublished(): Collection
     {
         return $this->repository->getPublished();

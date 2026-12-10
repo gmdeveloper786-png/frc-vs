@@ -692,22 +692,74 @@ class TherapistPortalService
         ];
     }
 
-    public function paginateAssignedChildren(int $therapistId, int $perPage, int $page, string $path): LengthAwarePaginator
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function paginateAssignedChildren(int $therapistId, int $perPage, int $page, string $path, array $filters = []): LengthAwarePaginator
     {
         $ids = $this->getAssignedChildIds($therapistId);
         if ($ids->isEmpty()) {
             return new LengthAwarePaginator([], 0, $perPage, max(1, $page), ['path' => $path]);
         }
 
-        $paginator = User::query()
+        $query = User::query()
             ->children()
             ->with([
                 'disabilities',
                 'enrollments' => fn($q) => $q->where('therapist_id', $therapistId)->with(['service', 'branch']),
             ])
             ->whereIn('id', $ids)
-            ->orderBy('full_name')
-            ->paginate($perPage, ['*'], 'page', $page);
+            ->when(! empty($filters['search']), function ($q) use ($filters): void {
+                $like = frc_like_pattern(trim((string) $filters['search']));
+                $q->where(function ($inner) use ($like): void {
+                    $inner->where('full_name', 'like', $like)
+                        ->orWhere('gr_number', 'like', $like);
+                });
+            })
+            ->when(! empty($filters['gender']), fn($q) => $q->where('gender', $filters['gender']))
+            ->when(! empty($filters['disability_id']), fn($q) => $q->whereHas(
+                'disabilities',
+                fn($d) => $d->where('disabilities.id', (int) $filters['disability_id']),
+            ))
+            ->when(! empty($filters['enrollment_status']), function ($q) use ($filters, $therapistId): void {
+                if ($filters['enrollment_status'] === 'none') {
+                    $q->whereDoesntHave('enrollments', fn($e) => $e->where('therapist_id', $therapistId));
+                } else {
+                    $q->whereHas('enrollments', fn($e) => $e
+                        ->where('therapist_id', $therapistId)
+                        ->where('status', $filters['enrollment_status']));
+                }
+            })
+            ->orderBy('full_name');
+
+        if (! empty($filters['next_session'])) {
+            $children = $query->get();
+            $allChildIds = $children->pluck('id')->map(fn($id) => (int) $id)->all();
+            if ($allChildIds === []) {
+                return new LengthAwarePaginator([], 0, $perPage, max(1, $page), ['path' => $path]);
+            }
+
+            $sessionSummaries = $this->sessionSummariesByChild($therapistId, $allChildIds);
+            $wantUpcoming = $filters['next_session'] === 'has_upcoming';
+            $filteredChildren = $children->filter(function (User $child) use ($sessionSummaries, $wantUpcoming): bool {
+                $hasNext = ($sessionSummaries[(int) $child->id]['next_session'] ?? null) !== null;
+
+                return $wantUpcoming ? $hasNext : ! $hasNext;
+            })->values();
+
+            $total = $filteredChildren->count();
+            $pageItems = $filteredChildren->forPage($page, $perPage)->values();
+            $pageChildIds = $pageItems->pluck('id')->map(fn($id) => (int) $id)->all();
+            $lastAssessmentByChild = $this->latestPublishedAssessmentsByChild($therapistId, $pageChildIds);
+
+            $rows = $pageItems->map(
+                fn(User $child) => $this->mapAssignedChildRow($child, $lastAssessmentByChild, $sessionSummaries),
+            );
+
+            return new LengthAwarePaginator($rows, $total, $perPage, max(1, $page), ['path' => $path]);
+        }
+
+        $paginator = $query->paginate($perPage, ['*'], 'page', $page);
 
         $childIds = $paginator->getCollection()->pluck('id')->map(fn($id) => (int) $id)->all();
         if ($childIds === []) {

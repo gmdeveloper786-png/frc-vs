@@ -25,6 +25,61 @@ class AssessmentService
         return $paginator->withQueryString();
     }
 
+    /**
+     * Build flat, export-ready rows for all assessments matching the given filters.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getExportRows(array $filters = []): array
+    {
+        $assessments = $this->repository->getAllForExport($filters);
+        $rows = [];
+
+        foreach ($assessments->values() as $index => $assessment) {
+            $childrenList = $assessment->children
+                ->map(function ($child) {
+                    $gr = $child->gr_number ? ' (' . $child->gr_number . ')' : '';
+                    return $child->full_name . $gr;
+                })
+                ->implode(', ');
+
+            $servicesList = $assessment->services->pluck('name')->implode(', ');
+
+            $formattedTime = '—';
+            if ($assessment->time) {
+                $ts = strtotime((string) $assessment->time);
+                $formattedTime = $ts !== false ? date('g:i A', $ts) : (string) $assessment->time;
+            }
+
+            $rows[] = [
+                'seq'                 => $index + 1,
+                'id'                  => $assessment->id,
+                'date'                => $assessment->date?->format('d M Y') ?? '—',
+                'day'                 => $assessment->day ?? ($assessment->date?->format('l') ?? '—'),
+                'time'                => $formattedTime,
+                'branch'              => $assessment->branch?->name ?? '—',
+                'therapist'           => $assessment->therapist?->full_name ?? '—',
+                'services'            => $servicesList !== '' ? $servicesList : '—',
+                'children'            => $childrenList !== '' ? $childrenList : '—',
+                'status'              => method_exists($assessment, 'statusLabel')
+                    ? $assessment->statusLabel()
+                    : ucfirst((string) $assessment->status),
+                'assessment_notes'    => $assessment->assessment_notes ?: '—',
+                'completed_by'        => $assessment->completedBy?->full_name ?? '—',
+                'completed_at'        => $assessment->completed_at?->format('d M Y, h:i A') ?? '—',
+                'cancelled_by'        => $assessment->cancelledBy?->full_name ?? '—',
+                'cancelled_at'        => $assessment->cancelled_at?->format('d M Y, h:i A') ?? '—',
+                'cancellation_reason' => $assessment->cancellation_reason ?: '—',
+                'created_by'          => $assessment->createdBy?->full_name ?? '—',
+                'created_at'          => $assessment->created_at?->format('d M Y, h:i A') ?? '—',
+                'updated_by'          => $assessment->updatedBy?->full_name ?? '—',
+                'updated_at'          => $assessment->updated_at?->format('d M Y, h:i A') ?? '—',
+            ];
+        }
+
+        return $rows;
+    }
+
     public function getForChild(int $childId): Collection
     {
         return $this->repository->getForChild($childId);

@@ -46,7 +46,19 @@
            
             </div>
             <table class="enrollment-detail-kv enrollment-detail-kv--summary">
-                <tr><td style="color:var(--text-muted);padding:6px 0;">Child</td><td style="font-weight:500;"><a href="{{ route('children.show', $enrollment->child->id) }}" style="color:var(--navy);text-decoration:underline;">{{ $enrollment->child?->full_name }}</a>@if($enrollment->child?->gr_number)<span style="display:block;font-size:12px;color:var(--text-muted);font-family:monospace;">{{ $enrollment->child->gr_number }}</span>@endif</td></tr>
+                <tr>
+                    <td style="color:var(--text-muted);padding:6px 0;">Child</td>
+                    <td style="font-weight:500;">
+                        @if($enrollment->child)
+                            <a href="{{ route('children.show', $enrollment->child->id) }}" style="color:var(--navy);text-decoration:underline;">{{ $enrollment->child->full_name }}</a>
+                            @if($enrollment->child->gr_number)
+                                <span style="display:block;font-size:12px;color:var(--text-muted);font-family:monospace;">{{ $enrollment->child->gr_number }}</span>
+                            @endif
+                        @else
+                            —
+                        @endif
+                    </td>
+                </tr>
                 <tr><td style="color:var(--text-muted);padding:6px 0;">Branch</td><td>{{ $enrollment->branch?->name }}</td></tr>
                 <tr><td style="color:var(--text-muted);padding:6px 0;">Service</td><td>{{ $enrollment->service?->name ?? '—' }}</td></tr>
                 <tr><td style="color:var(--text-muted);padding:6px 0;">Therapist</td><td>{{ $enrollment->therapist?->full_name }}</td></tr>
@@ -71,9 +83,9 @@
             <table class="enrollment-detail-kv">
                 <tr><td style="color:var(--text-muted);padding:6px 0;">Enrollment ID</td><td style="font-weight:600;">#{{ $enrollment->id }}</td></tr>
                 <tr><td style="color:var(--text-muted);padding:6px 0;">Created by</td><td>{{ $enrollment->createdBy?->full_name ?? '—' }}</td></tr>
-                <tr><td style="color:var(--text-muted);padding:6px 0;">Created at</td><td>{{ $enrollment->created_at?->format('d M Y H:i') ?? '—' }}</td></tr>
+                <tr><td style="color:var(--text-muted);padding:6px 0;">Created at</td><td>{{ $enrollment->created_at?->format('d M Y, h:i A') ?? '—' }}</td></tr>
                 <tr><td style="color:var(--text-muted);padding:6px 0;">Last updated by</td><td>{{ $enrollment->updatedBy?->full_name ?? '—' }}</td></tr>
-                <tr><td style="color:var(--text-muted);padding:6px 0;">Last updated at</td><td>{{ $enrollment->updated_at?->format('d M Y H:i') ?? '—' }}</td></tr>
+                <tr><td style="color:var(--text-muted);padding:6px 0;">Last updated at</td><td>{{ $enrollment->updated_at?->format('d M Y, h:i A') ?? '—' }}</td></tr>
             </table>
         </div>
 
@@ -100,11 +112,11 @@
                     <tr><td style="color:var(--text-muted);padding:6px 0;">Approval status</td><td style="padding:6px 6px;"><span class="badge-status badge-{{ $enrollment->status }}">{{ $hdStatus }}</span></td></tr>
                     @if(in_array($enrollment->status, ['approved', 'active', 'completed'], true))
                         <tr><td style="color:var(--text-muted);padding:6px 0;">Approved by</td><td style="padding:6px 6px;">{{ $enrollment->approvedBy?->full_name ?? '—' }}</td></tr>
-                        <tr><td style="color:var(--text-muted);padding:6px 0;">Approval date</td><td style="padding:6px 6px;">{{ $enrollment->approved_at?->format('d M Y H:i') ?? '—' }}</td></tr>
+                        <tr><td style="color:var(--text-muted);padding:6px 0;">Approval date</td><td style="padding:6px 6px;">{{ $enrollment->approved_at?->format('d M Y, h:i A') ?? '—' }}</td></tr>
                     @endif
                     @if($enrollment->status === 'rejected')
                         <tr><td style="color:var(--text-muted);padding:6px 0;">Rejected by</td><td style="padding:6px 6px;">{{ $enrollment->rejectedBy?->full_name ?? '—' }}</td></tr>
-                        <tr><td style="color:var(--text-muted);padding:6px 0;">Rejection date</td><td style="padding:6px 6px;">{{ $enrollment->rejected_at?->format('d M Y H:i') ?? '—' }}</td></tr>
+                        <tr><td style="color:var(--text-muted);padding:6px 0;">Rejection date</td><td style="padding:6px 6px;">{{ $enrollment->rejected_at?->format('d M Y, h:i A') ?? '—' }}</td></tr>
                         <tr><td style="color:var(--text-muted);padding:6px 0;vertical-align:top;">Rejection reason</td><td style="padding:6px 6px;color:var(--danger);white-space:pre-wrap;">{{ filled($enrollment->rejection_reason) ? $enrollment->rejection_reason : '—' }}</td></tr>
                     @endif
                 </table>

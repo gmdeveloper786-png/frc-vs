@@ -11,6 +11,8 @@ interface AssessmentRepositoryInterface
 
     public function getAll(array $filters = [], int $perPage = 15): LengthAwarePaginator;
 
+    public function getAllForExport(array $filters = []): \Illuminate\Database\Eloquent\Collection;
+
     public function getForChild(int $childId): \Illuminate\Database\Eloquent\Collection;
 
     /** @return array{today:\Illuminate\Database\Eloquent\Collection, upcoming:\Illuminate\Database\Eloquent\Collection, completed:\Illuminate\Database\Eloquent\Collection, cancelled:\Illuminate\Database\Eloquent\Collection} */

@@ -138,7 +138,7 @@
                                     <span style="color:var(--text-muted);">No slip</span>
                                 @endif
                             </td>
-                            <td class="text-nowrap" style="font-size:13px;color:var(--text-muted);">{{ $p->created_at?->format('d M Y, H:i') }}</td>
+                            <td class="text-nowrap" style="font-size:13px;color:var(--text-muted);">{{ $p->created_at?->format('d M Y, h:i A') }}</td>
                             <td>
                                 <div class="payments-pending-actions">
                                     <form action="{{ route($paymentVerifyRoute, $p->id) }}" method="POST">@csrf

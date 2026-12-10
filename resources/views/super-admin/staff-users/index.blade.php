@@ -87,12 +87,26 @@
 @endpush
 
 @section('content')
+@php
+    $exportQuery = http_build_query(array_filter(request()->only(['search', 'role', 'status']), fn ($v) => $v !== null && $v !== ''));
+@endphp
 <div class="card-frc card-frc--list-page mb-3">
-    <div class="card-header-frc">
+    <div class="card-header-frc flex-wrap gap-2">
         <h6 class="card-title-frc mb-0"><i class="fa-solid fa-user-tie me-2" style="color:var(--teal);"></i>Staff users</h6>
-        @if(auth()->user()?->isSuperAdmin())
-            <a href="{{ route('super-admin.staff-users.create') }}" class="btn-teal" style="font-size:13px;white-space:nowrap;"><i class="fa-solid fa-plus"></i> Add staff user</a>
-        @endif
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <a href="{{ route('super-admin.staff-users.export', ['format' => 'csv']) }}{{ $exportQuery ? '?' . $exportQuery : '' }}" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-file-csv me-1"></i> CSV
+            </a>
+            <a href="{{ route('super-admin.staff-users.export', ['format' => 'pdf']) }}{{ $exportQuery ? '?' . $exportQuery : '' }}" target="_blank" rel="noopener" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-file-pdf me-1"></i> PDF
+            </a>
+            <a href="{{ route('super-admin.staff-users.print') }}{{ $exportQuery ? '?' . $exportQuery : '' }}" target="_blank" rel="noopener" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-print me-1"></i> Print
+            </a>
+            @if(auth()->user()?->isSuperAdmin())
+                <a href="{{ route('super-admin.staff-users.create') }}" class="btn-teal" style="font-size:13px;white-space:nowrap;"><i class="fa-solid fa-plus"></i> Add staff user</a>
+            @endif
+        </div>
     </div>
     <form method="GET" class="p-3 border-bottom list-filters staff-users-filters" style="border-color:var(--border-soft)!important;">
         <div class="row g-2 align-items-end">

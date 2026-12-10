@@ -12,10 +12,13 @@ use App\Models\Service;
 use App\Repositories\Interfaces\UserRepositoryInterface;
 use App\Support\StaffBranchScope;
 use App\Services\AssessmentService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AssessmentController extends Controller
 {
@@ -35,6 +38,94 @@ class AssessmentController extends Controller
         $branches    = StaffBranchScope::publishedBranchesFor($request->user());
 
         return view('assessments.index', compact('assessments', 'branches'));
+    }
+
+    public function export(Request $request, string $format): StreamedResponse|Response
+    {
+        $filters = $request->only(['status', 'branch_id', 'date_from', 'date_to', 'child_id', 'search']);
+        if ($lockedBranch = StaffBranchScope::lockedBranchId($request->user())) {
+            $filters['branch_id'] = $lockedBranch;
+        }
+
+        $rows = $this->service->getExportRows($filters);
+        $dateSuffix = now()->format('Y-m-d');
+
+        if ($format === 'csv') {
+            return response()->streamDownload(function () use ($rows): void {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
+                fputcsv($out, ['sep=,']);
+                fputcsv($out, ['Assessments Full Directory Export', '', 'Generated', now()->format('d M Y, h:i A'), 'Total', count($rows)]);
+                fputcsv($out, [
+                    '#',
+                    'Assessment ID',
+                    'Date',
+                    'Day',
+                    'Time',
+                    'Branch',
+                    'Therapist',
+                    'Services',
+                    'Children',
+                    'Status',
+                    'Assessment Notes',
+                    'Completed By',
+                    'Completed At',
+                    'Cancelled By',
+                    'Cancelled At',
+                    'Cancellation Reason',
+                    'Created By',
+                    'Created At',
+                    'Updated By',
+                    'Updated At',
+                ]);
+
+                foreach ($rows as $r) {
+                    fputcsv($out, [
+                        $r['seq'],
+                        $r['id'],
+                        $r['date'],
+                        $r['day'],
+                        $r['time'],
+                        $r['branch'],
+                        $r['therapist'],
+                        $r['services'],
+                        $r['children'],
+                        $r['status'],
+                        $r['assessment_notes'],
+                        $r['completed_by'],
+                        $r['completed_at'],
+                        $r['cancelled_by'],
+                        $r['cancelled_at'],
+                        $r['cancellation_reason'],
+                        $r['created_by'],
+                        $r['created_at'],
+                        $r['updated_by'],
+                        $r['updated_at'],
+                    ]);
+                }
+                fclose($out);
+            }, "assessments-export-{$dateSuffix}.csv", [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+            ]);
+        }
+
+        $pdf = Pdf::loadView('assessments.export-pdf', compact('rows'))
+            ->setPaper('a4', 'landscape')
+            ->setOption('isRemoteEnabled', false);
+
+        return $pdf->stream("assessments-export-{$dateSuffix}.pdf");
+    }
+
+    public function print(Request $request): View
+    {
+        $filters = $request->only(['status', 'branch_id', 'date_from', 'date_to', 'child_id', 'search']);
+        if ($lockedBranch = StaffBranchScope::lockedBranchId($request->user())) {
+            $filters['branch_id'] = $lockedBranch;
+        }
+
+        $rows = $this->service->getExportRows($filters);
+
+        return view('assessments.print', compact('rows'));
     }
 
     public function create(Request $request): View

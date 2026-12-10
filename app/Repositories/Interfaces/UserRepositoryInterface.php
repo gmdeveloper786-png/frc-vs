@@ -15,6 +15,7 @@ interface UserRepositoryInterface
     public function update(User $user, array $data): User;
     public function delete(User $user): bool;
     public function getChildren(array $filters = [], int $perPage = 15, ?User $viewer = null): LengthAwarePaginator;
+    public function getChildrenForExport(array $filters = [], ?User $viewer = null): Collection;
     public function getApprovedChildren(): Collection;
 
     /** @param  array<int, int>  $ids */

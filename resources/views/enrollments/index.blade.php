@@ -41,15 +41,31 @@
 @endpush
 
 @section('content')
+@php
+    $exportQuery = http_build_query(array_filter(
+        request()->only(['status', 'branch_id', 'service_id', 'child_id', 'payment_status', 'search', 'date_from', 'date_to']),
+        fn ($v) => $v !== null && $v !== ''
+    ));
+@endphp
 <div class="card-frc card-frc--list-page">
-    <div class="card-header-frc">
+    <div class="card-header-frc flex-wrap gap-2">
         <h6 class="card-title-frc"><i class="fa-solid fa-file-contract me-2" style="color:var(--teal);"></i>Enrollments ({{ $enrollments->total() }})</h6>
-        @can('create', \App\Models\Enrollment::class)
-            <a href="{{ route('enrollments.create') }}" class="btn-teal btn-view-all" style="white-space:nowrap;">
-                <i class="fa-solid fa-plus"></i> New Enrollment
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <a href="{{ route('enrollments.export', 'csv') . ($exportQuery ? '?' . $exportQuery : '') }}" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-file-csv me-1"></i> CSV
             </a>
-        @endcan
-   
+            <a href="{{ route('enrollments.export', 'pdf') . ($exportQuery ? '?' . $exportQuery : '') }}" target="_blank" rel="noopener" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-file-pdf me-1"></i> PDF
+            </a>
+            <a href="{{ route('enrollments.print') . ($exportQuery ? '?' . $exportQuery : '') }}" target="_blank" rel="noopener" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-print me-1"></i> Print
+            </a>
+            @can('create', \App\Models\Enrollment::class)
+                <a href="{{ route('enrollments.create') }}" class="btn-teal btn-view-all" style="white-space:nowrap;">
+                    <i class="fa-solid fa-plus"></i> New Enrollment
+                </a>
+            @endcan
+        </div>
     </div>
     <form method="GET" class="p-3 border-bottom list-filters enrollments-filters" style="border-color:var(--border-soft)!important;">
         @if($branches->count() === 1)
@@ -134,24 +150,28 @@
                             <td style="font-weight:500; white-space:nowrap;">{{ ($e->schedule_start_date ?? $e->created_at)?->format('d M Y') ?? '—'
                                 }}</td>
                             <td style="font-weight:500; white-space:nowrap;">
-                                <a href="{{ route('children.show', $e->child_id) }}" style="color:var(--navy);">{{ $e->child?->full_name }}</a>
-                                @if($e->child?->gr_number)
-                                    <span style="display:block;font-size:12px;color:var(--text-muted);font-family:monospace;">{{ $e->child->gr_number }}</span>
+                                @if($e->child)
+                                    <a href="{{ route('children.show', $e->child->id) }}" style="color:var(--navy);">{{ $e->child->full_name }}</a>
+                                    @if($e->child->gr_number)
+                                        <span style="display:block;font-size:12px;color:var(--text-muted);font-family:monospace;">{{ $e->child->gr_number }}</span>
+                                    @endif
+                                @else
+                                    <span class="text-muted">—</span>
                                 @endif
                                 @if($e->isGroupEnrollment())
                                     <span class="badge-status badge-draft" style="font-size:10px;margin-left:4px;" title="Group therapy">Group ({{ $e->groupSize() }})</span>
                                 @endif
                             </td>
                             <td style="font-size:13px; white-space:nowrap;">{{ $e->branch?->name }}</td>
-                            @if(auth()->user()->hasAnyRole(['super_admin', 'admin']))
+                            @if(auth()->user()->hasAnyRole(['super_admin', 'admin']) && $e->therapist)
                                 <td style="font-size:13px; white-space:nowrap;">
                                     <a href="{{ route('therapists.show', $e->therapist->id) }}" style="color:var(--navy);text-decoration:underline;">
-                                        {{ $e->therapist?->full_name }}
+                                        {{ $e->therapist->full_name }}
                                     </a>
                                 </td>
                             @else
                                 <td style="font-size:13px; white-space:nowrap;">
-                                    {{ $e->therapist?->full_name }}
+                                    {{ $e->therapist?->full_name ?? '—' }}
                                 </td>
                             @endif
                        

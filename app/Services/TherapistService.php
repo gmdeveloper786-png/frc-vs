@@ -27,6 +27,65 @@ class TherapistService
     }
 
     /**
+     * All therapists matching filters for CSV/PDF/Print export (excluding password).
+     *
+     * @return Collection<int, User>
+     */
+    public function getExportRows(array $filters = []): array
+    {
+        return $this->repository->getAllForExport($filters)
+            ->values()
+            ->map(function (User $t, int $index): array {
+                $profile = $t->therapistProfile;
+                $slotLabels = $profile
+                    ? collect($profile->normalizedAvailableSlotsForDisplay())
+                        ->pluck('slot')
+                        ->filter()
+                        ->values()
+                    : collect();
+                $scheduleRange = '';
+                if ($slotLabels->isNotEmpty()) {
+                    $firstParts = explode('-', (string) $slotLabels->first(), 2);
+                    $lastParts  = explode('-', (string) $slotLabels->last(), 2);
+                    $startLabel = trim($firstParts[0] ?? '');
+                    $endLabel   = trim($lastParts[1] ?? $lastParts[0] ?? '');
+                    $scheduleRange = ($startLabel !== '' && $endLabel !== '')
+                        ? "{$startLabel} - {$endLabel}"
+                        : (string) $slotLabels->first();
+                }
+                $docCount = is_array($profile?->documents)
+                    ? count(array_filter($profile->documents, fn ($d): bool => is_string($d) && $d !== ''))
+                    : 0;
+
+                return [
+                    'seq'              => $index + 1,
+                    'id'               => $t->id,
+                    'full_name'        => $t->full_name ?? '',
+                    'father_name'      => $t->father_name ?? '',
+                    'email'            => $t->email ?? '',
+                    'cnic_number'      => $profile?->cnic_number ?? '',
+                    'phone_number'     => $t->phone_number ?? '',
+                    'whatsapp_number'  => $t->whatsapp_number ?? '',
+                    'gender'           => $t->gender ? ucfirst((string) $t->gender) : '',
+                    'date_of_birth'    => $t->date_of_birth?->format('d M Y') ?? '',
+                    'age'              => $t->age !== null ? (string) $t->age : '',
+                    'address'          => $t->address ?? '',
+                    'branch'           => $profile?->branch?->displayLabel() ?? $profile?->branch?->name ?? '',
+                    'qualification'    => $profile?->qualification ?? '',
+                    'services'         => $t->therapistServices->pluck('name')->implode(', '),
+                    'working_days'     => implode(', ', (array) ($profile?->working_days ?? [])),
+                    'available_slots'  => $scheduleRange,
+                    'break_time'       => $profile?->formattedBreakTimeLabel() ?? '',
+                    'documents_count'  => (string) $docCount,
+                    'account_status'   => $t->status ? ucfirst((string) $t->status) : '',
+                    'profile_status'   => $profile?->status ? ucfirst((string) $profile->status) : '',
+                    'created_at'       => $t->created_at?->format('d M Y, h:i A') ?? '',
+                ];
+            })
+            ->all();
+    }
+
+    /**
      * Active therapists at a branch; optionally filtered to those linked to every given published service.
      *
      * @param  array<int>  $serviceIds

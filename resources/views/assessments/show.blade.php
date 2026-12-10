@@ -75,11 +75,11 @@
                 <tr><td style="color:var(--text-muted);padding:7px 0;">Therapist</td><td>{{ $assessment->therapist?->full_name ?? ($assessment->status === 'draft' ? 'Not assigned' : '—') }}</td></tr>
                 <tr><td style="color:var(--text-muted);padding:7px 0;">Status</td><td><span class="badge-status badge-{{ $assessment->status === 'cancelled' ? 'cancelled' : $assessment->status }}">{{ $assessment->statusLabel() }}</span></td></tr>
                 @if($assessment->status === 'completed')
-                    <tr><td style="color:var(--text-muted);padding:7px 0;">Completed</td><td>{{ $assessment->completed_at?->format('d M Y H:i') ?? '—' }}</td></tr>
+                    <tr><td style="color:var(--text-muted);padding:7px 0;">Completed</td><td>{{ $assessment->completed_at?->format('d M Y, h:i A') ?? '—' }}</td></tr>
                     @if($assessment->completedBy)<tr><td style="color:var(--text-muted);padding:7px 0;">Completed by</td><td>{{ $assessment->completedBy->full_name }}</td></tr>@endif
                 @endif
                 @if($assessment->status === 'cancelled')
-                    <tr><td style="color:var(--text-muted);padding:7px 0;">Cancelled at</td><td>{{ $assessment->cancelled_at?->format('d M Y H:i') ?? '—' }}</td></tr>
+                    <tr><td style="color:var(--text-muted);padding:7px 0;">Cancelled at</td><td>{{ $assessment->cancelled_at?->format('d M Y, h:i A') ?? '—' }}</td></tr>
                     @if($assessment->cancelledBy)<tr><td style="color:var(--text-muted);padding:7px 0;">Cancelled by</td><td>{{ $assessment->cancelledBy->full_name }}</td></tr>@endif
                     @if($assessment->cancellation_reason)<tr><td style="color:var(--text-muted);padding:7px 0;vertical-align:top;">Cancellation reason</td><td style="white-space:pre-wrap;">{{ $assessment->cancellation_reason }}</td></tr>@endif
                 @endif

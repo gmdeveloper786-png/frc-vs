@@ -28,12 +28,39 @@ class AssessmentRepository implements AssessmentRepositoryInterface
     public function getAll(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         /** @var LengthAwarePaginatorConcrete $paginator */
-        $paginator = Assessment::with([
-            'branch',
-            'services',
-            'children',
-            'therapist',
-        ])
+        $paginator = $this->filteredQuery($filters)
+            ->with([
+                'branch',
+                'services',
+                'children',
+                'therapist',
+            ])
+            ->latest('date')
+            ->paginate($perPage);
+
+        return $paginator->withQueryString();
+    }
+
+    public function getAllForExport(array $filters = []): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->filteredQuery($filters)
+            ->with([
+                'branch',
+                'services',
+                'children',
+                'therapist',
+                'completedBy:id,full_name',
+                'cancelledBy:id,full_name',
+                'createdBy:id,full_name',
+                'updatedBy:id,full_name',
+            ])
+            ->latest('date')
+            ->get();
+    }
+
+    private function filteredQuery(array $filters = [])
+    {
+        return Assessment::query()
             ->when(isset($filters['status']), fn($q) => $q->where('status', $filters['status']))
             ->when(isset($filters['branch_id']), fn($q) => $q->where('branch_id', $filters['branch_id']))
             ->when(! empty($filters['child_id']), function ($q) use ($filters): void {
@@ -53,11 +80,7 @@ class AssessmentRepository implements AssessmentRepositoryInterface
                 });
             })
             ->when(isset($filters['date_from']), fn($q) => $q->where('date', '>=', $filters['date_from']))
-            ->when(isset($filters['date_to']), fn($q) => $q->where('date', '<=', $filters['date_to']))
-            ->latest('date')
-            ->paginate($perPage);
-
-        return $paginator->withQueryString();
+            ->when(isset($filters['date_to']), fn($q) => $q->where('date', '<=', $filters['date_to']));
     }
 
     public function getForChild(int $childId): Collection

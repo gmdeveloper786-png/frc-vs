@@ -65,13 +65,30 @@
     $paymentsReceiptRoute = $isFinance ? 'finance.payments.receipt' : 'payments.receipt';
     $paymentsVerifyRoute = $isFinance ? 'finance.payments.verify' : 'payments.verify';
     $paymentsRejectRoute = $isFinance ? 'finance.payments.reject' : 'payments.reject';
+    $paymentsExportRoute = $isFinance ? 'finance.payments.export' : 'payments.export';
+    $paymentsPrintRoute  = $isFinance ? 'finance.payments.print' : 'payments.print';
+    $exportQuery = http_build_query(array_filter(
+        request()->only(['status', 'verification_status', 'enrollment_payment_status', 'child_id', 'payment_method', 'date_from', 'date_to', 'branch_id', 'search']),
+        fn ($v) => $v !== null && $v !== ''
+    ));
 @endphp
 <div class="card-frc card-frc--list-page">
-    <div class="card-header-frc">
+    <div class="card-header-frc flex-wrap gap-2">
         <h6 class="card-title-frc"><i class="fa-solid fa-receipt me-2" style="color:var(--teal);"></i>Payments ({{ $payments->total() }})</h6>
-        @if(auth()->user()->hasPermission('manage_payments'))
-            <a href="{{ route($paymentsManualCreateRoute) }}" class="btn-teal btn-view-all" style="white-space:nowrap; min-width:auto;"><i class="fa-solid fa-plus"></i> Manual Payment</a>
-        @endif
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <a href="{{ route($paymentsExportRoute, 'csv') . ($exportQuery ? '?' . $exportQuery : '') }}" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-file-csv me-1"></i> CSV
+            </a>
+            <a href="{{ route($paymentsExportRoute, 'pdf') . ($exportQuery ? '?' . $exportQuery : '') }}" target="_blank" rel="noopener" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-file-pdf me-1"></i> PDF
+            </a>
+            <a href="{{ route($paymentsPrintRoute) . ($exportQuery ? '?' . $exportQuery : '') }}" target="_blank" rel="noopener" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-print me-1"></i> Print
+            </a>
+            @if(auth()->user()->hasPermission('manage_payments'))
+                <a href="{{ route($paymentsManualCreateRoute) }}" class="btn-teal btn-view-all" style="white-space:nowrap; min-width:auto;"><i class="fa-solid fa-plus"></i> Manual Payment</a>
+            @endif
+        </div>
     </div>
     <form method="GET" class="p-3 border-bottom list-filters" style="border-color:var(--border-soft)!important;">
         <div class="row g-2 align-items-end form-frc">

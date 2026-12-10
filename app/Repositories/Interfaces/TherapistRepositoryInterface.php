@@ -10,6 +10,7 @@ interface TherapistRepositoryInterface
 {
     public function findById(int $id): ?User;
     public function getAll(array $filters = [], int $perPage = 15): LengthAwarePaginator;
+    public function getAllForExport(array $filters = []): Collection;
     /**
      * @param  array<int>  $serviceIds
      * @param  'all'|'any'  $serviceMatch  all = therapist must have every service; any = at least one overlap (for assessments)

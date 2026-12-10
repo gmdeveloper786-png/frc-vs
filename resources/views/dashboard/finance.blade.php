@@ -160,7 +160,7 @@
                     <tbody>
                         @foreach($stats['recent_payments'] as $payment)
                         <tr>
-                            <td style="font-weight:500; white-space:nowrap;">{{ $payment->child->full_name ?? 'N/A' }}</td>
+                            <td style="font-weight:500; white-space:nowrap;">{{ $payment->child?->full_name ?? 'N/A' }}</td>
                             <td style="color:var(--teal);font-weight:600;">{{ frc_pkr($payment->amount) }}
                             </td>
                             <td style="white-space:nowrap;"><span style="font-size:13px;">{{ ucfirst(str_replace('_',' ',$payment->payment_method))

@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreBranchRequest;
 use App\Models\Branch;
 use App\Services\BranchService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BranchController extends Controller
 {
@@ -19,6 +22,54 @@ class BranchController extends Controller
         $branches = $this->service->getAll($request->only(['status', 'search']));
 
         return view('branches.index', compact('branches'));
+    }
+
+    public function export(Request $request, string $format): StreamedResponse|Response
+    {
+        $rows = $this->service->getExportRows($request->only(['status', 'search']));
+        $dateSuffix = now()->format('Y-m-d');
+
+        if ($format === 'csv') {
+            return response()->streamDownload(function () use ($rows): void {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
+                fputcsv($out, ['sep=,']);
+                fputcsv($out, ['Branches Full Directory Export', '', 'Generated', now()->format('d M Y, h:i A'), 'Total', count($rows)]);
+                fputcsv($out, ['#', 'ID', 'Name', 'City', 'Phone', 'Address', 'Status', 'Created By', 'Created At', 'Updated By', 'Updated At']);
+
+                foreach ($rows as $r) {
+                    fputcsv($out, [
+                        $r['seq'],
+                        $r['id'],
+                        $r['name'],
+                        $r['city'],
+                        $r['phone'],
+                        $r['address'],
+                        $r['status'],
+                        $r['created_by'],
+                        $r['created_at'],
+                        $r['updated_by'],
+                        $r['updated_at'],
+                    ]);
+                }
+                fclose($out);
+            }, "branches-export-{$dateSuffix}.csv", [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+            ]);
+        }
+
+        $pdf = Pdf::loadView('branches.export-pdf', compact('rows'))
+            ->setPaper('a4', 'landscape')
+            ->setOption('isRemoteEnabled', false);
+
+        return $pdf->stream("branches-export-{$dateSuffix}.pdf");
+    }
+
+    public function print(Request $request): View
+    {
+        $rows = $this->service->getExportRows($request->only(['status', 'search']));
+
+        return view('branches.print', compact('rows'));
     }
 
     public function create(): View

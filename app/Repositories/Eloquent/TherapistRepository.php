@@ -23,19 +23,32 @@ class TherapistRepository implements TherapistRepositoryInterface
     public function getAll(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         /** @var LengthAwarePaginatorConcrete $paginator */
-        $paginator = User::with(['role', 'therapistProfile.branch', 'therapistServices'])
-            ->byRole(Role::THERAPIST)
-            ->when(isset($filters['branch_id']), fn($q) => $q->whereHas('therapistProfile', fn($p) => $p->where('branch_id', $filters['branch_id'])))
-            ->when(isset($filters['status']), fn($q) => $q->whereHas('therapistProfile', fn($p) => $p->where('status', $filters['status'])))
-            ->when(isset($filters['search']), fn($q) => $q->where(function ($q) use ($filters) {
-                $like = frc_like_pattern((string) $filters['search']);
-                $q->where('full_name', 'like', $like)
-                    ->orWhere('email', 'like', $like);
-            }))
+        $paginator = $this->filteredQuery($filters)
             ->latest()
             ->paginate($perPage);
 
         return $paginator->withQueryString();
+    }
+
+    public function getAllForExport(array $filters = []): Collection
+    {
+        return $this->filteredQuery($filters)
+            ->latest()
+            ->get();
+    }
+
+    private function filteredQuery(array $filters = []): \Illuminate\Database\Eloquent\Builder
+    {
+        return User::with(['role', 'therapistProfile.branch', 'therapistServices'])
+            ->byRole(Role::THERAPIST)
+            ->when(isset($filters['branch_id']), fn ($q) => $q->whereHas('therapistProfile', fn ($p) => $p->where('branch_id', $filters['branch_id'])))
+            ->when(isset($filters['status']), fn ($q) => $q->whereHas('therapistProfile', fn ($p) => $p->where('status', $filters['status'])))
+            ->when(isset($filters['search']), fn ($q) => $q->where(function ($q) use ($filters) {
+                $like = frc_like_pattern((string) $filters['search']);
+                $q->where('full_name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhereHas('therapistProfile', fn ($p) => $p->where('cnic_number', 'like', $like));
+            }));
     }
 
     public function getByBranch(int $branchId, array $serviceIds = [], string $serviceMatch = 'all'): Collection

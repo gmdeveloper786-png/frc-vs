@@ -18,17 +18,31 @@ class BranchRepository implements BranchRepositoryInterface
     public function getAll(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         /** @var LengthAwarePaginatorConcrete $paginator */
-        $paginator = Branch::with('createdBy')
+        $paginator = $this->filteredQuery($filters)
+            ->with('createdBy')
+            ->latest()
+            ->paginate($perPage);
+
+        return $paginator->withQueryString();
+    }
+
+    public function getAllForExport(array $filters = []): Collection
+    {
+        return $this->filteredQuery($filters)
+            ->with(['createdBy:id,full_name', 'updatedBy:id,full_name'])
+            ->latest()
+            ->get();
+    }
+
+    private function filteredQuery(array $filters = [])
+    {
+        return Branch::query()
             ->when(isset($filters['status']), fn($q) => $q->where('status', $filters['status']))
             ->when(isset($filters['search']), fn($q) => $q->where(function ($q) use ($filters) {
                 $like = frc_like_pattern((string) $filters['search']);
                 $q->where('name', 'like', $like)
                     ->orWhere('city', 'like', $like);
-            }))
-            ->latest()
-            ->paginate($perPage);
-
-        return $paginator->withQueryString();
+            }));
     }
 
     public function getPublished(): Collection

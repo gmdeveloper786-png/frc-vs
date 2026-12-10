@@ -23,6 +23,31 @@ class ServiceManagementService
         return $paginator->withQueryString();
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getExportRows(array $filters = []): array
+    {
+        $items = $this->repository->getAllForExport($filters);
+        $rows = [];
+
+        foreach ($items->values() as $index => $s) {
+            $rows[] = [
+                'seq'             => $index + 1,
+                'id'              => $s->id,
+                'name'            => $s->name,
+                'assessment_form' => $s->assessmentFormTemplate?->name ?: 'No form',
+                'status'          => ucfirst((string) $s->status),
+                'created_by'      => $s->createdBy?->full_name ?? '—',
+                'created_at'      => $s->created_at?->format('d M Y, h:i A') ?? '—',
+                'updated_by'      => $s->updatedBy?->full_name ?? '—',
+                'updated_at'      => $s->updated_at?->format('d M Y, h:i A') ?? '—',
+            ];
+        }
+
+        return $rows;
+    }
+
     public function getPublished(): Collection
     {
         return $this->repository->getPublished();

@@ -31,6 +31,53 @@ class PaymentService
         return $paginator->withQueryString();
     }
 
+    /**
+     * Build flat, export-ready rows for all payments matching the given filters.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getExportRows(array $filters = []): array
+    {
+        $payments = $this->paymentRepository->getAllForExport($filters);
+        $rows = [];
+
+        foreach ($payments->values() as $index => $p) {
+            $enrollment = $p->enrollment;
+            $rows[] = [
+                'seq'                       => $index + 1,
+                'id'                        => $p->id,
+                'receipt_number'            => $p->receipt_number ?: '—',
+                'enrollment_id'             => $p->enrollment_id ? '#' . $p->enrollment_id : '—',
+                'child_name'                => $p->child?->full_name ?? '—',
+                'gr_number'                 => $p->child?->gr_number ?? '—',
+                'child_nic'                 => $p->child?->nic ?? '—',
+                'child_phone'               => $p->child?->phone_number ?? '—',
+                'branch'                    => $enrollment?->branch?->name ?? '—',
+                'service'                   => $enrollment?->service?->name ?? '—',
+                'therapist'                 => $enrollment?->therapist?->full_name ?? '—',
+                'enrollment_total'          => number_format((float) ($enrollment?->final_total ?? 0), 2, '.', ''),
+                'enrollment_paid'           => number_format((float) ($enrollment?->paid_amount ?? 0), 2, '.', ''),
+                'enrollment_remaining'      => number_format((float) ($enrollment?->remaining_amount ?? 0), 2, '.', ''),
+                'enrollment_payment_status' => Payment::labelForEnrollmentPaymentStatus($enrollment?->payment_status),
+                'amount'                    => number_format((float) ($p->amount ?? 0), 2, '.', ''),
+                'payment_method'            => Payment::labelForPaymentMethod($p->payment_method),
+                'transaction_reference'     => $p->transaction_reference ?: '—',
+                'payment_date'              => $p->payment_date?->format('d M Y') ?? '—',
+                'verification_status'       => Payment::labelForVerificationStatus($p->status),
+                'submitted_by_role'         => $p->submitted_by_role ? ucfirst(str_replace('_', ' ', (string) $p->submitted_by_role)) : '—',
+                'received_by'               => $p->receivedBy?->full_name ?? '—',
+                'verified_by'               => $p->verifiedBy?->full_name ?? '—',
+                'verified_at'               => $p->verified_at?->format('d M Y, h:i A') ?? '—',
+                'notes'                     => $p->notes ?: '—',
+                'rejection_reason'          => $p->rejection_reason ?: '—',
+                'has_slip'                  => $p->payment_slip ? 'Yes' : 'No',
+                'created_at'                => $p->created_at?->format('d M Y, h:i A') ?? '—',
+            ];
+        }
+
+        return $rows;
+    }
+
     public function findById(int $id): Payment
     {
         return $this->paymentRepository->findById($id) ?? abort(404, 'Payment not found.');

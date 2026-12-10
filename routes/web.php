@@ -140,6 +140,8 @@ Route::middleware(['auth', 'active_user', 'reject_accounting_integration'])->gro
 
     Route::middleware('permission:manage_children,view_children')->prefix('children')->name('children.')->group(function () {
         Route::get('/', [ChildController::class, 'index'])->name('index');
+        Route::get('/export/{format}', [ChildController::class, 'export'])->name('export')->where('format', 'csv|pdf');
+        Route::get('/print', [ChildController::class, 'print'])->name('print');
         Route::get('/{id}', [ChildController::class, 'show'])->name('show')->where('id', '[0-9]+');
     });
 
@@ -155,23 +157,47 @@ Route::middleware(['auth', 'active_user', 'reject_accounting_integration'])->gro
     });
 
     Route::middleware('permission:manage_disabilities')->group(function () {
+        Route::get('present-complaints/export/{format}', [DisabilityController::class, 'export'])
+            ->name('disabilities.export')
+            ->where('format', 'csv|pdf');
+        Route::get('present-complaints/print', [DisabilityController::class, 'print'])
+            ->name('disabilities.print');
         Route::resource('present-complaints', DisabilityController::class)
             ->names('disabilities')
             ->parameters(['present-complaints' => 'disability'])
             ->except(['show']);
     });
     Route::middleware('permission:manage_services')->group(function () {
+        Route::get('services/export/{format}', [ServiceController::class, 'export'])
+            ->name('services.export')
+            ->where('format', 'csv|pdf');
+        Route::get('services/print', [ServiceController::class, 'print'])
+            ->name('services.print');
         Route::resource('services', ServiceController::class);
     });
     Route::middleware('permission:manage_branches')->group(function () {
+        Route::get('branches/export/{format}', [BranchController::class, 'export'])
+            ->name('branches.export')
+            ->where('format', 'csv|pdf');
+        Route::get('branches/print', [BranchController::class, 'print'])
+            ->name('branches.print');
         Route::resource('branches', BranchController::class);
     });
     Route::middleware('permission:manage_therapists')->group(function () {
+        Route::get('therapists/export/{format}', [TherapistController::class, 'export'])
+            ->name('therapists.export')
+            ->where('format', 'csv|pdf');
+        Route::get('therapists/print', [TherapistController::class, 'print'])
+            ->name('therapists.print');
         Route::resource('therapists', TherapistController::class);
     });
 
     Route::middleware('permission:manage_assessments')->prefix('assessments')->name('assessments.')->group(function () {
         Route::get('/', [AssessmentController::class, 'index'])->name('index');
+        Route::get('/export/{format}', [AssessmentController::class, 'export'])
+            ->name('export')
+            ->where('format', 'csv|pdf');
+        Route::get('/print', [AssessmentController::class, 'print'])->name('print');
         Route::get('/create', [AssessmentController::class, 'create'])->name('create');
         Route::post('/', [AssessmentController::class, 'store'])->name('store');
         Route::get('/{assessment}', [AssessmentController::class, 'show'])->name('show');
@@ -184,6 +210,10 @@ Route::middleware(['auth', 'active_user', 'reject_accounting_integration'])->gro
 
     Route::middleware('permission:manage_enrollments,view_enrollments')->prefix('enrollments')->name('enrollments.')->group(function () {
         Route::get('/', [EnrollmentController::class, 'index'])->name('index');
+        Route::get('/export/{format}', [EnrollmentController::class, 'export'])
+            ->name('export')
+            ->where('format', 'csv|pdf');
+        Route::get('/print', [EnrollmentController::class, 'print'])->name('print');
         Route::get('/{id}', [EnrollmentController::class, 'show'])->name('show')->where('id', '[0-9]+');
     });
 
@@ -210,6 +240,10 @@ Route::middleware(['auth', 'active_user', 'reject_accounting_integration'])->gro
 
     Route::middleware('permission:manage_payments')->group(function () {
         Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
+        Route::get('/payments/export/{format}', [PaymentController::class, 'export'])
+            ->name('payments.export')
+            ->where('format', 'csv|pdf');
+        Route::get('/payments/print', [PaymentController::class, 'print'])->name('payments.print');
         Route::get('/manual-payment/create', [PaymentController::class, 'createManual'])->name('payments.manual.create');
         Route::post('/manual-payment', [PaymentController::class, 'storeManual'])->name('payments.manual.store');
     });
@@ -228,6 +262,8 @@ Route::middleware(['auth', 'active_user', 'reject_accounting_integration'])->gro
 
     Route::middleware('permission:view_staff_users')->prefix('super-admin')->name('super-admin.')->group(function () {
         Route::get('/staff-users', [StaffUserController::class, 'index'])->name('staff-users.index');
+        Route::get('/staff-users/export/{format}', [StaffUserController::class, 'export'])->name('staff-users.export')->where('format', 'csv|pdf');
+        Route::get('/staff-users/print', [StaffUserController::class, 'print'])->name('staff-users.print');
     });
 
     // ── Super Admin only ─────────────────────────────────────────────────────
@@ -249,6 +285,10 @@ Route::middleware(['auth', 'active_user', 'reject_accounting_integration'])->gro
         Route::get('/finance/profile', [StaffProfileWebController::class, 'show'])->name('finance.profile');
         Route::put('/finance/profile/password', [StaffProfileWebController::class, 'updatePassword'])->name('finance.profile.password');
         Route::get('/finance/payments', [PaymentController::class, 'index'])->name('finance.payments');
+        Route::get('/finance/payments/export/{format}', [PaymentController::class, 'export'])
+            ->name('finance.payments.export')
+            ->where('format', 'csv|pdf');
+        Route::get('/finance/payments/print', [PaymentController::class, 'print'])->name('finance.payments.print');
         Route::get('/finance/payments/pending', [PaymentController::class, 'pendingVerification'])->name('finance.payments.pending');
         Route::get('/finance/payments/{id}', [PaymentController::class, 'show'])->name('finance.payments.show')->where('id', '[0-9]+');
         Route::post('/finance/payments/{id}/verify', [PaymentController::class, 'verify'])->name('finance.payments.verify');

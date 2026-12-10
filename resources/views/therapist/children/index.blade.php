@@ -44,6 +44,56 @@
     <div class="card-header-frc">
         <h6 class="card-title-frc mb-0"><i class="fa-solid fa-children me-2" style="color:var(--teal);"></i>Assigned Children ({{ $rows->total() }})</h6>
     </div>
+    <form method="GET" action="{{ route('therapist.children.index') }}" class="p-3 border-bottom list-filters" style="border-color:var(--border-soft)!important;">
+        <div class="row g-2 align-items-end form-frc">
+            <div class="col-12 col-sm-6 col-md-4 col-lg-3">
+                <label class="form-label small text-muted mb-1">Search</label>
+                <input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="Child name or GR number...">
+            </div>
+            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
+                <label class="form-label small text-muted mb-1">Enrollment Status</label>
+                <select name="enrollment_status" class="form-control">
+                    <option value="">All</option>
+                    <option value="active" {{ request('enrollment_status') === 'active' ? 'selected' : '' }}>Active</option>
+                    <option value="completed" {{ request('enrollment_status') === 'completed' ? 'selected' : '' }}>Completed</option>
+                    <option value="approved" {{ request('enrollment_status') === 'approved' ? 'selected' : '' }}>Approved</option>
+                    <option value="none" {{ request('enrollment_status') === 'none' ? 'selected' : '' }}>No Enrollment</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-4 col-lg-3">
+                <label class="form-label small text-muted mb-1">Present Complaints</label>
+                <select name="disability_id" class="form-control">
+                    <option value="">All Complaints</option>
+                    @foreach($disabilities as $d)
+                        <option value="{{ $d->id }}" {{ (string) request('disability_id') === (string) $d->id ? 'selected' : '' }}>{{ $d->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
+                <label class="form-label small text-muted mb-1">Next Session</label>
+                <select name="next_session" class="form-control">
+                    <option value="">All</option>
+                    <option value="has_upcoming" {{ request('next_session') === 'has_upcoming' ? 'selected' : '' }}>Has Upcoming</option>
+                    <option value="no_upcoming" {{ request('next_session') === 'no_upcoming' ? 'selected' : '' }}>No Upcoming</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-4 col-lg-2">
+                <label class="form-label small text-muted mb-1">Gender</label>
+                <select name="gender" class="form-control">
+                    <option value="">All</option>
+                    <option value="male" {{ request('gender') === 'male' ? 'selected' : '' }}>Male</option>
+                    <option value="female" {{ request('gender') === 'female' ? 'selected' : '' }}>Female</option>
+                    <option value="other" {{ request('gender') === 'other' ? 'selected' : '' }}>Other</option>
+                </select>
+            </div>
+            <div class="col-12 d-flex gap-2 justify-content-end mt-2">
+                <button type="submit" class="btn-teal" style="padding:8px 16px;font-size:13px;">Filter</button>
+                @if(request()->hasAny(['search', 'enrollment_status', 'disability_id', 'next_session', 'gender']))
+                    <a href="{{ route('therapist.children.index') }}" class="btn-outline-teal" style="padding:8px 16px;font-size:13px;">Clear</a>
+                @endif
+            </div>
+        </div>
+    </form>
     @if($rows->isEmpty())
         <div class="empty-state py-5">
             <i class="fa-solid fa-user-slash empty-icon" style="font-size:28px;"></i>

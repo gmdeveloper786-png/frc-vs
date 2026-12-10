@@ -142,10 +142,22 @@
     </form>
 </div>
 
+@php
+    $exportQuery = http_build_query(array_filter(request()->only(['search', 'status', 'has_assessments', 'has_enrollments']), fn ($v) => $v !== null && $v !== ''));
+@endphp
 <div class="card-frc card-frc--list-page">
-    <div class="card-header-frc">
+    <div class="card-header-frc flex-wrap gap-2">
         <h6 class="card-title-frc"><i class="fa-solid fa-children me-2" style="color:var(--teal);"></i>All Children ({{ $children->total() }})</h6>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <a href="{{ route('children.export', ['format' => 'csv']) }}{{ $exportQuery ? '?' . $exportQuery : '' }}" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-file-csv me-1"></i> CSV
+            </a>
+            <a href="{{ route('children.export', ['format' => 'pdf']) }}{{ $exportQuery ? '?' . $exportQuery : '' }}" target="_blank" rel="noopener" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-file-pdf me-1"></i> PDF
+            </a>
+            <a href="{{ route('children.print') }}{{ $exportQuery ? '?' . $exportQuery : '' }}" target="_blank" rel="noopener" class="btn-outline-teal" style="font-size:12px;padding:6px 12px;">
+                <i class="fa-solid fa-print me-1"></i> Print
+            </a>
             @if(auth()->user()?->hasPermission('register_children'))
                 <a href="{{ route('children.create') }}" class="btn-teal btn-view-all" style="font-size:13px;white-space:nowrap;">
                     <i class="fa-solid fa-user-plus"></i> Register Child

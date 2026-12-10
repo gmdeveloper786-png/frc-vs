@@ -7,6 +7,8 @@ namespace App\Repositories\Eloquent;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator as LengthAwarePaginatorConcrete;
 
 class StaffUserRepository
@@ -18,14 +20,37 @@ class StaffUserRepository
      */
     public function getStaffUsers(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
-        $search = isset($filters['search']) ? trim((string) $filters['search']) : '';
-        $role    = isset($filters['role']) ? trim((string) $filters['role']) : '';
-        $status  = isset($filters['status']) ? trim((string) $filters['status']) : '';
-
         /** @var LengthAwarePaginatorConcrete $paginator */
-        $paginator = User::query()
+        $paginator = $this->filteredStaffQuery($filters)
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
+
+        return $paginator->withQueryString();
+    }
+
+    /**
+     * @param  array{search?:string, role?:string, status?:string}  $filters
+     */
+    public function getStaffUsersForExport(array $filters = []): Collection
+    {
+        return $this->filteredStaffQuery($filters)
+            ->with(['createdBy:id,full_name', 'updatedBy:id,full_name'])
+            ->orderByDesc('created_at')
+            ->get();
+    }
+
+    /**
+     * @param  array{search?:string, role?:string, status?:string}  $filters
+     */
+    private function filteredStaffQuery(array $filters = []): Builder
+    {
+        $search = isset($filters['search']) ? trim((string) $filters['search']) : '';
+        $role   = isset($filters['role']) ? trim((string) $filters['role']) : '';
+        $status = isset($filters['status']) ? trim((string) $filters['status']) : '';
+
+        return User::query()
             ->with(['role', 'branch'])
-            ->whereHas('role', fn($q) => $q->whereIn('name', self::STAFF_ROLE_NAMES))
+            ->whereHas('role', fn ($q) => $q->whereIn('name', self::STAFF_ROLE_NAMES))
             ->when($search !== '', function ($q) use ($search) {
                 $like = frc_like_pattern($search);
                 $q->where(function ($inner) use ($like) {
@@ -35,15 +60,11 @@ class StaffUserRepository
                 });
             })
             ->when($role !== '' && in_array($role, self::STAFF_ROLE_NAMES, true), function ($q) use ($role) {
-                $q->whereHas('role', fn($r) => $r->where('name', $role));
+                $q->whereHas('role', fn ($r) => $r->where('name', $role));
             })
             ->when($status !== '' && in_array($status, ['active', 'inactive'], true), function ($q) use ($status) {
                 $q->where('status', $status);
-            })
-            ->orderByDesc('created_at')
-            ->paginate($perPage);
-
-        return $paginator->withQueryString();
+            });
     }
 
     /**

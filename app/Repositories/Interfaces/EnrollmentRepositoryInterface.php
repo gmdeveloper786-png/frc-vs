@@ -10,6 +10,7 @@ interface EnrollmentRepositoryInterface
 {
     public function findById(int $id): ?Enrollment;
     public function getAll(array $filters = [], int $perPage = 15): LengthAwarePaginator;
+    public function getAllForExport(array $filters = []): Collection;
     public function getForChild(int $childId): Collection;
 
     /** Active enrollments with remaining balance (uses synced columns; no per-row payment queries). */

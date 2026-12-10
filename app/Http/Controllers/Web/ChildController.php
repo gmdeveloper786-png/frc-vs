@@ -15,9 +15,12 @@ use App\Services\ChildApprovalService;
 use App\Services\ChildRegistrationService;
 use App\Services\SecureFileStorageService;
 use App\Support\StaffBranchScope;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Staff-facing CRUD & approvals for child accounts (`/children/...`, routes `children.*`).
@@ -40,6 +43,164 @@ class ChildController extends Controller
         $children = $this->userRepository->getChildren($request->validated(), 15, $request->user());
 
         return view('children.index', compact('children'));
+    }
+
+    public function export(ChildListFilterRequest $request, string $format): StreamedResponse|Response
+    {
+        $format = strtolower($format);
+        abort_unless(in_array($format, ['csv', 'pdf'], true), 404);
+
+        $rows  = $this->buildExportRows($request);
+        $stamp = now()->format('Y-m-d_His');
+
+        return match ($format) {
+            'csv' => $this->csvExportResponse($rows, $stamp),
+            'pdf' => $this->pdfExportResponse($rows, $stamp),
+        };
+    }
+
+    public function print(ChildListFilterRequest $request): View
+    {
+        $rows = $this->buildExportRows($request);
+
+        return view('children.print', compact('rows'));
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildExportRows(ChildListFilterRequest $request): array
+    {
+        return $this->userRepository->getChildrenForExport($request->validated(), $request->user())
+            ->values()
+            ->map(function (\App\Models\User $c, int $index): array {
+                $docCount = is_array($c->documents)
+                    ? count(array_filter($c->documents, fn ($d): bool => is_string($d) && $d !== ''))
+                    : 0;
+
+                return [
+                    'seq'               => $index + 1,
+                    'id'                => $c->id,
+                    'gr_number'         => $c->gr_number ?? '',
+                    'full_name'         => $c->full_name ?? '',
+                    'father_name'       => $c->father_name ?? '',
+                    'nic'               => $c->nic ?? '',
+                    'email'             => $c->email ?? '',
+                    'phone_number'      => $c->phone_number ?? '',
+                    'whatsapp_number'   => $c->whatsapp_number ?? '',
+                    'gender'            => $c->gender ? ucfirst((string) $c->gender) : '',
+                    'date_of_birth'     => $c->date_of_birth?->format('d M Y') ?? '',
+                    'age'               => $c->age !== null ? (string) $c->age : '',
+                    'address'           => $c->address ?? '',
+                    'branch'            => $c->branch?->displayLabel() ?? $c->branch?->name ?? '',
+                    'complaints'        => $c->disabilities->map(fn ($d) => $c->disabilityLabel($d))->implode(', '),
+                    'parent_notes'      => $c->parent_notes ?? '',
+                    'documents_count'   => (string) $docCount,
+                    'assessments_count' => (string) ($c->child_assessments_count ?? 0),
+                    'enrollments_count' => (string) ($c->enrollments_count ?? 0),
+                    'status'            => $c->status ? ucfirst(str_replace('_', ' ', (string) $c->status)) : '',
+                    'approved_by'       => $c->approvedBy?->full_name ?? '',
+                    'approved_at'       => $c->approved_at?->format('d M Y, h:i A') ?? '',
+                    'rejected_by'       => $c->rejectedBy?->full_name ?? '',
+                    'rejected_at'       => $c->rejected_at?->format('d M Y, h:i A') ?? '',
+                    'rejection_reason'  => $c->rejection_reason ?? '',
+                    'created_at'        => $c->created_at?->format('d M Y, h:i A') ?? '',
+                ];
+            })
+            ->all();
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     */
+    private function csvExportResponse(array $rows, string $stamp): StreamedResponse
+    {
+        $filename = 'children_' . $stamp . '.csv';
+
+        return response()->streamDownload(function () use ($rows, $filename): void {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['sep=,']);
+            fputcsv($out, ['Faizan Rehabilitation Centre — Children Export']);
+            fputcsv($out, ['Generated', frc_datetime()]);
+            fputcsv($out, ['Export file', $filename]);
+            fputcsv($out, ['Total Children', (string) count($rows)]);
+            fputcsv($out, []);
+
+            fputcsv($out, [
+                '#',
+                'ID',
+                'GR Number',
+                'Full Name',
+                'Father Name',
+                'NIC',
+                'Email',
+                'Phone',
+                'WhatsApp',
+                'Gender',
+                'Date of Birth',
+                'Age',
+                'Address',
+                'Branch',
+                'Present Complaints',
+                'Parent Notes',
+                'Documents Count',
+                'Assessments Count',
+                'Enrollments Count',
+                'Status',
+                'Approved By',
+                'Approved At',
+                'Rejected By',
+                'Rejected At',
+                'Rejection Reason',
+                'Registered At',
+            ]);
+
+            foreach ($rows as $r) {
+                fputcsv($out, [
+                    $r['seq'],
+                    $r['id'],
+                    $r['gr_number'],
+                    $r['full_name'],
+                    $r['father_name'],
+                    $r['nic'],
+                    $r['email'],
+                    $r['phone_number'],
+                    $r['whatsapp_number'],
+                    $r['gender'],
+                    $r['date_of_birth'],
+                    $r['age'],
+                    $r['address'],
+                    $r['branch'],
+                    $r['complaints'],
+                    $r['parent_notes'],
+                    $r['documents_count'],
+                    $r['assessments_count'],
+                    $r['enrollments_count'],
+                    $r['status'],
+                    $r['approved_by'],
+                    $r['approved_at'],
+                    $r['rejected_by'],
+                    $r['rejected_at'],
+                    $r['rejection_reason'],
+                    $r['created_at'],
+                ]);
+            }
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     */
+    private function pdfExportResponse(array $rows, string $stamp): Response
+    {
+        @ini_set('memory_limit', '512M');
+
+        $pdf = Pdf::loadView('children.export-pdf', compact('rows'))
+            ->setPaper('a4', 'landscape')
+            ->setOption('isRemoteEnabled', false);
+
+        return $pdf->stream('children_' . $stamp . '.pdf');
     }
 
     public function pendingApprovals(Request $request): View

@@ -32,6 +32,41 @@ class StaffUserService
     }
 
     /**
+     * All staff users matching filters for CSV/PDF/Print export (excluding password).
+     *
+     * @param  array{search?:string, role?:string, status?:string}  $filters
+     * @return array<int, array<string, mixed>>
+     */
+    public function getExportRows(array $filters = []): array
+    {
+        return $this->repository->getStaffUsersForExport($filters)
+            ->values()
+            ->map(function (User $u, int $index): array {
+                return [
+                    'seq'             => $index + 1,
+                    'id'              => $u->id,
+                    'full_name'       => $u->full_name ?? '',
+                    'father_name'     => $u->father_name ?? '',
+                    'email'           => $u->email ?? '',
+                    'phone_number'    => $u->phone_number ?? '',
+                    'whatsapp_number' => $u->whatsapp_number ?? '',
+                    'gender'          => $u->gender ? ucfirst((string) $u->gender) : '',
+                    'date_of_birth'   => $u->date_of_birth?->format('d M Y') ?? '',
+                    'address'         => $u->address ?? '',
+                    'role'            => $u->role?->display_name ?? ucfirst(str_replace('_', ' ', (string) ($u->role?->name ?? ''))),
+                    'branch'          => $u->branch?->name ?? '',
+                    'city'            => $u->branch?->city ?? '',
+                    'status'          => $u->status ? ucfirst((string) $u->status) : '',
+                    'created_by'      => $u->createdBy?->full_name ?? '',
+                    'updated_by'      => $u->updatedBy?->full_name ?? '',
+                    'created_at'      => $u->created_at?->format('d M Y, h:i A') ?? '',
+                    'updated_at'      => $u->updated_at?->format('d M Y, h:i A') ?? '',
+                ];
+            })
+            ->all();
+    }
+
+    /**
      * @param  array<string, mixed>  $data  validated request (role slug as 'role', plain password)
      */
     public function createStaffUser(array $data, User $actor): User

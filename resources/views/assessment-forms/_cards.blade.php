@@ -102,7 +102,7 @@
                         <div class="assessment-form-card-title">{{ $service->name }}</div>
                         <div class="assessment-form-card-meta">
                             @if($response)
-                                Submitted{{ $response->submitted_at ? ' on '.$response->submitted_at->format('d M Y H:i') : '' }}
+                                Submitted{{ $response->submitted_at ? ' on '.$response->submitted_at->format('d M Y, h:i A') : '' }}
                                 @if($response->therapist)
                                     by {{ $response->therapist->full_name }}
                                 @endif

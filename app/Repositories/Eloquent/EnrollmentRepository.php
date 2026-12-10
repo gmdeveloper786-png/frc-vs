@@ -32,7 +32,36 @@ class EnrollmentRepository implements EnrollmentRepositoryInterface
     public function getAll(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         /** @var LengthAwarePaginatorConcrete $paginator */
-        $paginator = Enrollment::with(['child', 'branch', 'service', 'therapist', 'paidPayments'])
+        $paginator = $this->filteredQuery($filters)
+            ->with(['child', 'branch', 'service', 'therapist', 'paidPayments'])
+            ->latest()
+            ->paginate($perPage);
+
+        return $paginator->withQueryString();
+    }
+
+    public function getAllForExport(array $filters = []): Collection
+    {
+        return $this->filteredQuery($filters)
+            ->with([
+                'child:id,full_name,gr_number,nic,phone_number',
+                'branch:id,name',
+                'service:id,name',
+                'therapist:id,full_name',
+                'schedules',
+                'paidPayments',
+                'approvedBy:id,full_name',
+                'rejectedBy:id,full_name',
+                'createdBy:id,full_name',
+                'updatedBy:id,full_name',
+            ])
+            ->latest()
+            ->get();
+    }
+
+    private function filteredQuery(array $filters = [])
+    {
+        return Enrollment::query()
             ->when(!empty($filters['status']),         fn($q) => $q->where('status', $filters['status']))
             ->when(!empty($filters['branch_id']),      fn($q) => $q->where('branch_id', $filters['branch_id']))
             ->when(!empty($filters['service_id']),     fn($q) => $q->where('service_id', $filters['service_id']))
@@ -52,11 +81,7 @@ class EnrollmentRepository implements EnrollmentRepositoryInterface
                 });
             })
             ->when(!empty($filters['date_from']),       fn($q) => $q->whereRaw('DATE(COALESCE(schedule_start_date, created_at)) >= ?', [$filters['date_from']]))
-            ->when(!empty($filters['date_to']),         fn($q) => $q->whereRaw('DATE(COALESCE(schedule_start_date, created_at)) <= ?', [$filters['date_to']]))
-            ->latest()
-            ->paginate($perPage);
-
-        return $paginator->withQueryString();
+            ->when(!empty($filters['date_to']),         fn($q) => $q->whereRaw('DATE(COALESCE(schedule_start_date, created_at)) <= ?', [$filters['date_to']]));
     }
 
     public function getEligibleForManualPayment(int $limit = 500, ?int $branchId = null): Collection

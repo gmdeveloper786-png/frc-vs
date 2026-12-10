@@ -97,8 +97,8 @@
                             @foreach($child->enrollments as $en)
                                 <tr>
                                     <td style="white-space:nowrap;">{{ $en->branch?->name ?? '—' }}</td>
-                                    @if(auth()->user()->hasAnyRole(['super_admin', 'admin']))
-                                        <td style="white-space:nowrap;"><a href="{{ route('therapists.show', $en->therapist->id) }}" style="color:var(--navy);text-decoration:underline;">{{ $en->therapist?->full_name ?? '—' }}</a></td>
+                                    @if(auth()->user()->hasAnyRole(['super_admin', 'admin']) && $en->therapist)
+                                        <td style="white-space:nowrap;"><a href="{{ route('therapists.show', $en->therapist->id) }}" style="color:var(--navy);text-decoration:underline;">{{ $en->therapist->full_name }}</a></td>
                                     @else
                                         <td style="white-space:nowrap;">{{ $en->therapist?->full_name ?? '—' }}</td>
                                     @endif
